@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block head_extra %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="cl-admin-shell">
+  <aside class="cl-admin-sidebar">
+    <div class="px-2 pb-3 mb-3 border-bottom border-secondary border-opacity-25">
+      <div class="small text-uppercase text-white-50 fw-semibold" style="font-size:0.72rem;letter-spacing:0.06em;">Administrator Console</div>
+      <div class="fw-bold text-white mt-1">{{ current_user.name }}</div>
+      <div class="small text-white-50">{{ current_user.email }}</div>
+    </div>
+
+    <nav class="nav flex-column">
+      <a class="nav-link {% if request.endpoint == 'admin.dashboard' %}active{% endif %}" href="{{ url_for('admin.dashboard') }}">
+        <i data-lucide="layout-dashboard" style="width:17px;height:17px;"></i>Overview &amp; Analytics
+      </a>
+      <a class="nav-link {% if request.endpoint in ['admin.reports_list', 'admin.report_detail'] %}active{% endif %}" href="{{ url_for('admin.reports_list') }}">
+        <i data-lucide="clipboard-list" style="width:17px;height:17px;"></i>Manage Reports
+      </a>
+      <a class="nav-link {% if request.endpoint == 'admin.admin_map' %}active{% endif %}" href="{{ url_for('admin.admin_map') }}">
+        <i data-lucide="map" style="width:17px;height:17px;"></i>Admin Map View
+      </a>
+      <a class="nav-link" href="{{ url_for('citizen.explore') }}">
+        <i data-lucide="globe" style="width:17px;height:17px;"></i>Public Explorer
+      </a>
+      <form method="post" action="{{ url_for('auth.logout') }}" class="mt-3 pt-3 border-top border-secondary border-opacity-25">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit" class="nav-link w-100 text-start border-0 bg-transparent text-danger">
+          <i data-lucide="log-out" style="width:17px;height:17px;"></i>Logout
+        </button>
+      </form>
+    </nav>
+  </aside>
+
+  <section class="cl-admin-content">
+    {% block admin_content %}{% endblock %}
+  </section>
+</div>
+{% endblock %}

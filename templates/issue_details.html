@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% from "macros.html" import status_chip %}
+{% block title %}{{ report.complaint_id }} — {{ report.title }} | CivicLens{% endblock %}
+
+{% block content %}
+<div class="cl-container py-4">
+  <div class="mb-3">
+    <a href="{{ url_for('citizen.explore') }}" class="text-decoration-none small text-muted">&larr; Back to Explore Issues</a>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="cl-card overflow-hidden mb-4">
+        <img src="{{ url_for('citizen.serve_upload', filename=report.image_filename) }}" alt="{{ report.title }}" class="w-100" style="max-height:400px;object-fit:cover;" loading="lazy" />
+        <div class="p-4">
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <span class="badge bg-dark cl-kpi-value">{{ report.complaint_id }}</span>
+            {{ status_chip(report.status) }}
+            {% if report.is_demo %}
+              <span class="badge bg-light text-secondary border">Demo Seed</span>
+            {% endif %}
+          </div>
+          <h2 class="cl-page-title mb-2">{{ report.title }}</h2>
+          <div class="cl-caption mb-3">
+            <strong>Category:</strong> {{ report.category }} &middot;
+            <strong>Location:</strong> {{ report.location_text }} &middot;
+            <strong>Reported:</strong> {{ report.created_at.strftime('%Y-%m-%d %H:%M') }} UTC
+          </div>
+          <p class="mb-4">{{ report.description }}</p>
+
+          <div class="p-3 rounded-3 bg-light border mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="small fw-bold">AI suggestion</span>
+              <span class="cl-caption">Editable by reviewer</span>
+            </div>
+            {% if report.ai_status == 'predicted' %}
+              <div class="small fw-medium" style="color:var(--cl-success);">
+                Suggested category: {{ report.ai_predicted_category }} ({{ (report.ai_confidence * 100)|round|int }}% confidence)
+              </div>
+            {% elif report.ai_status == 'uncertain' %}
+              <div class="small fw-medium" style="color:var(--cl-status-review);">
+                Low-confidence suggestion ({{ (report.ai_confidence * 100)|round|int if report.ai_confidence is not none else 0 }}%); citizen confirmed category.
+              </div>
+            {% else %}
+              <div class="small text-secondary">
+                Category selected manually by citizen.
+              </div>
+            {% endif %}
+            <details class="mt-2 cl-caption">
+              <summary style="cursor:pointer;">How it works</summary>
+              <div class="mt-1">CivicLens runs a MobileNetV2 image classifier when trained weights are loaded and combines distance + TF-IDF text similarity to detect nearby duplicates.</div>
+            </details>
+          </div>
+        </div>
+      </div>
+
+      <div class="cl-card p-4">
+        <h5 class="cl-heading-md mb-3">Status Timeline</h5>
+        {% set step_order = ['Pending', 'Under Review', 'In Progress', 'Resolved'] %}
+        {% set step_labels = {'Pending': 'Reported', 'Under Review': 'Under review', 'In Progress': 'In progress', 'Resolved': 'Resolved'} %}
+        {% set current_idx = step_order.index(report.status) if report.status in step_order else -1 %}
+
+        <div class="cl-timeline mb-4">
+          {% for st in step_order %}
+            {% set idx = loop.index0 %}
+            {% set cls = 'done' if (current_idx > idx or (st == 'Resolved' and report.status == 'Resolved')) else ('current' if current_idx == idx else '') %}
+            <div class="cl-timeline-step {{ cls }}">
+              <div class="cl-timeline-dot">
+                {% if cls == 'done' %}
+                  <i data-lucide="check" style="width:12px;height:12px;"></i>
+                {% endif %}
+              </div>
+              <div class="fw-semibold small">{{ step_labels[st] }}</div>
+              {% if idx == 0 %}
+                <div class="cl-caption">Submitted on {{ report.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</div>
+              {% elif st == 'Resolved' and report.resolved_at %}
+                <div class="cl-caption">Completed on {{ report.resolved_at.strftime('%Y-%m-%d %H:%M') }} UTC</div>
+              {% elif current_idx == idx %}
+                <div class="cl-caption">Current stage</div>
+              {% else %}
+                <div class="cl-caption">Pending stage</div>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+
+        <h6 class="cl-heading-md mb-3 pt-3 border-top">Updates &amp; Resolution Notes</h6>
+        {% if history %}
+          <div class="vstack gap-3">
+            {% for entry in history %}
+              <div class="border-start border-3 ps-3" style="border-color:var(--cl-primary) !important;">
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-semibold small">{{ entry.old_status }} &rarr; {{ entry.new_status }}</span>
+                  <span class="cl-caption">{{ entry.changed_at.strftime('%Y-%m-%d %H:%M') }} UTC</span>
+                </div>
+                <div class="small text-secondary mt-1">{{ entry.notes }}</div>
+                {% if entry.admin %}
+                  <div class="cl-caption">Reviewed by {{ entry.admin.name }}</div>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-muted small mb-0">No status history recorded.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="cl-card p-4 mb-4">
+        <h5 class="cl-heading-md mb-2">Community Support</h5>
+        <p class="small text-muted mb-3">
+          Affected by this same issue? Support this complaint once to help prioritize resolution.
+        </p>
+
+        <div class="d-flex align-items-center justify-content-between p-3 rounded-3 bg-light mb-3">
+          <span class="small fw-semibold">Me Too Count</span>
+          <span id="supportCountVal" class="cl-stat-number" style="font-size:32px;color:var(--cl-primary);">{{ report.support_count }}</span>
+        </div>
+
+        {% if current_user.is_authenticated %}
+          <form id="supportForm" method="post" action="{{ url_for('citizen.support_issue', complaint_id=report.complaint_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button
+              type="submit"
+              id="btnSupportIssue"
+              class="btn w-100 {% if user_supported %}btn-secondary{% else %}btn-cl-primary{% endif %}"
+              {% if user_supported or report.status == 'Rejected' %}disabled{% endif %}
+            >
+              {% if user_supported %}
+                Supported by You
+              {% elif report.status == 'Rejected' %}
+                Support Disabled (Rejected)
+              {% else %}
+                Support This Report
+              {% endif %}
+            </button>
+          </form>
+          <div id="supportFeedback" class="small mt-2"></div>
+        {% else %}
+          <a href="{{ url_for('auth.login', next=request.url) }}" class="btn btn-cl-primary w-100">Login to Support This Report</a>
+        {% endif %}
+      </div>
+
+      <div class="cl-card p-3">
+        <h6 class="cl-heading-md mb-1">Location Coordinates</h6>
+        <div class="cl-caption cl-kpi-value mb-2">{{ report.latitude|round(5) }}, {{ report.longitude|round(5) }}</div>
+        <div id="detailMap" class="cl-map cl-map-sm"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const lat = {{ report.latitude }};
+  const lng = {{ report.longitude }};
+  const detailMap = L.map("detailMap").setView([lat, lng], 15);
+  CivicMap.attachThemeTiles(detailMap);
+  L.marker([lat, lng]).addTo(detailMap).bindPopup("{{ report.title|e }}").openPopup();
+
+  const supportForm = document.getElementById("supportForm");
+  const btnSupport = document.getElementById("btnSupportIssue");
+  const countEl = document.getElementById("supportCountVal");
+  const feedbackEl = document.getElementById("supportFeedback");
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
+
+  supportForm?.addEventListener("submit", async function (e) {
+    e.preventDefault();
+    if (btnSupport.disabled) return;
+
+    const prevText = btnSupport.innerHTML;
+    btnSupport.disabled = true;
+    btnSupport.innerHTML = `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Recording support...`;
+
+    try {
+      const resp = await fetch(supportForm.action, {
+        method: "POST",
+        headers: {
+          "Accept": "application/json",
+          "X-Requested-With": "XMLHttpRequest",
+          "X-CSRFToken": csrfToken,
+        },
+      });
+      const data = await resp.json();
+      if (data.support_count !== undefined) {
+        countEl.textContent = data.support_count;
+      }
+      if (data.ok) {
+        btnSupport.disabled = true;
+        btnSupport.className = "btn w-100 btn-secondary";
+        btnSupport.textContent = "Supported by You";
+        feedbackEl.className = "small mt-2 text-success fw-semibold";
+        feedbackEl.textContent = data.message;
+      } else {
+        btnSupport.disabled = Boolean(data.already_supported);
+        btnSupport.innerHTML = data.already_supported ? "Supported by You" : prevText;
+        feedbackEl.className = "small mt-2 text-info";
+        feedbackEl.textContent = data.message || "Already supported.";
+      }
+    } catch (_err) {
+      supportForm.submit();
+    }
+  });
+});
+</script>
+{% endblock %}

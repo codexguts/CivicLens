@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% from "macros.html" import status_chip %}
+{% block title %}Explore Civic Issues — CivicLens{% endblock %}
+
+{% block content %}
+<div class="cl-container py-4">
+  <div class="cl-page-header">
+    <div>
+      <div class="cl-eyebrow">Public Explorer</div>
+      <h2 class="cl-page-title">Explore Civic Issues</h2>
+      <p class="text-muted mb-0">Filter reported issues across the interactive map and support existing complaints.</p>
+    </div>
+    <a href="{{ url_for('citizen.report_issue') }}" class="btn btn-cl-primary">
+      <i data-lucide="camera" style="width:17px;height:17px;"></i>Report an Issue
+    </a>
+  </div>
+
+  <div class="cl-card p-3 mb-4">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Search</label>
+        <input type="text" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="Title, ID (CL-...), or location" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Category</label>
+        <select name="category" id="filterCategory" class="form-select form-select-sm">
+          <option value="">All Categories</option>
+          {% for cat in categories %}
+            <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Status</label>
+        <select name="status" id="filterStatus" class="form-select form-select-sm">
+          <option value="">All Statuses</option>
+          {% for st in statuses %}
+            <option value="{{ st }}" {% if selected_status == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2 d-flex align-items-center gap-2">
+        <button type="submit" class="btn btn-cl-navy btn-sm w-100">Filter</button>
+        <a href="{{ url_for('citizen.explore') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+
+  <div class="cl-explore-split">
+    <div class="cl-card p-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div class="cl-legend-bar">
+          <span class="cl-legend-item"><span class="cl-legend-dot" style="background:#64748B;"></span>Pending</span>
+          <span class="cl-legend-item"><span class="cl-legend-dot" style="background:#F59E0B;"></span>Under Review</span>
+          <span class="cl-legend-item"><span class="cl-legend-dot" style="background:#60A5FA;"></span>In Progress</span>
+          <span class="cl-legend-item"><span class="cl-legend-dot" style="background:#34D399;"></span>Resolved</span>
+        </div>
+        <button type="button" id="btnLocateMe" class="btn btn-sm btn-cl-accent">
+          <i data-lucide="navigation" style="width:14px;height:14px;"></i>Center on My Location
+        </button>
+      </div>
+      <div id="exploreGeoMsg" class="small mb-2"></div>
+      <div class="cl-map-wrapper">
+        <div id="exploreMap" class="cl-map cl-map-lg"></div>
+      </div>
+    </div>
+
+    <div class="cl-explore-list-pane">
+      {% if reports %}
+        <div class="vstack gap-3">
+          {% for report in reports %}
+            <div class="cl-card cl-card-hover">
+              <a href="{{ url_for('citizen.issue_details', complaint_id=report.complaint_id) }}" class="cl-issue-card-link">
+                <img src="{{ url_for('citizen.serve_upload', filename=report.image_filename) }}" alt="{{ report.title }}" class="cl-issue-thumb" style="height:140px;" loading="lazy" />
+                <div class="p-3">
+                  <div class="d-flex justify-content-between align-items-center gap-2 mb-2 flex-wrap">
+                    {{ status_chip(report.status) }}
+                    {% if report.is_demo %}
+                      <span class="badge bg-light text-secondary border">Demo</span>
+                    {% endif %}
+                  </div>
+                  <div class="cl-caption cl-kpi-value mb-1">{{ report.complaint_id }} &middot; {{ report.category }}</div>
+                  <h6 class="cl-heading-md mb-1">{{ report.title }}</h6>
+                  <div class="cl-caption mb-2">{{ report.location_text }}</div>
+                  <div class="d-flex justify-content-between align-items-center pt-2 border-top cl-caption">
+                    <span class="fw-semibold cl-kpi-value">{{ report.support_count }} me too</span>
+                    <span>Open Issue &rarr;</span>
+                  </div>
+                </div>
+              </a>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="cl-card cl-empty-state">
+          <div class="cl-empty-icon"><i data-lucide="search-x"></i></div>
+          <h5 class="cl-heading-md mb-2">No Matching Reports Found</h5>
+          <p class="text-muted small mb-3">Try clearing your search filters or submit a new civic issue report.</p>
+          <a href="{{ url_for('citizen.explore') }}" class="btn btn-outline-secondary btn-sm">Clear Filters</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const mapCtrl = CivicMap.initIssueMap("exploreMap");
+    if (!mapCtrl) return;
+
+    const q = document.querySelector('input[name="q"]')?.value || "";
+    const category = document.getElementById("filterCategory")?.value || "";
+    const status = document.getElementById("filterStatus")?.value || "";
+    mapCtrl.loadMarkers({ q, category, status });
+
+    const geoMsg = document.getElementById("exploreGeoMsg");
+    document.getElementById("btnLocateMe")?.addEventListener("click", function () {
+      mapCtrl.locateUser(null, geoMsg);
+    });
+  });
+</script>
+{% endblock %}

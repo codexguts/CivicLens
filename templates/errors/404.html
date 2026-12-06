@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Page Not Found — CivicLens{% endblock %}
+{% block content %}
+<div class="container py-5 text-center">
+  <div class="cl-card p-5 mx-auto" style="max-width:520px;">
+    <h1 class="display-4 fw-bold" style="color:var(--cl-navy);">404</h1>
+    <h4 class="fw-bold mb-2">Report or Page Not Found</h4>
+    <p class="text-muted mb-4">The requested civic issue or page could not be found.</p>
+    <a href="{{ url_for('citizen.index') }}" class="btn btn-cl-primary">Back to CivicLens</a>
+  </div>
+</div>
+{% endblock %}

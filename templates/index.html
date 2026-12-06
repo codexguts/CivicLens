@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% from "macros.html" import status_chip %}
+{% block title %}CivicLens — Your City. Your Voice. A Smarter Tomorrow.{% endblock %}
+
+{% block content %}
+<section class="cl-hero">
+  <div class="cl-container">
+    <div class="row align-items-center gy-4">
+      <div class="col-lg-7">
+        <div class="cl-eyebrow">AI-Assisted Civic Monitoring</div>
+        <h1 class="cl-display-xxl text-white mb-3">
+          Your City. Your Voice. A Smarter Tomorrow.
+        </h1>
+        <p class="cl-hero-lead mb-4">
+          Report potholes, overflowing waste, water leaks, and broken streetlights in seconds.
+          CivicLens pairs photo triage with proximity duplicate checks and live status tracking.
+        </p>
+        <div class="d-flex flex-wrap gap-3">
+          <a href="{{ url_for('citizen.report_issue') if current_user.is_authenticated else url_for('auth.login', next=url_for('citizen.report_issue')) }}" class="btn btn-cl-primary">
+            <i data-lucide="camera" style="width:18px;height:18px;"></i>Report an Issue
+          </a>
+          <a href="{{ url_for('citizen.explore') }}" class="btn btn-cl-secondary-dark">
+            <i data-lucide="map-pin" style="width:18px;height:18px;"></i>Explore Issues
+          </a>
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="cl-hero-snapshot">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="fw-semibold text-white">Live Platform Snapshot</span>
+            <span class="cl-badge-live">Live</span>
+          </div>
+          <div class="row g-3">
+            <div class="col-6">
+              <div class="cl-stat-tile-dark">
+                <div class="cl-caption text-white-50 mb-1">Total Reports</div>
+                <div class="cl-stat-number text-white">{{ analytics.totals.total }}</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="cl-stat-tile-dark">
+                <div class="cl-caption text-white-50 mb-1">Resolved</div>
+                <div class="cl-stat-number" style="color:#34D399;">{{ analytics.totals.resolved }}</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="cl-stat-tile-dark">
+                <div class="cl-caption text-white-50 mb-1">Active Queue</div>
+                <div class="cl-stat-number" style="color:#60A5FA;">{{ analytics.totals.active }}</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="cl-stat-tile-dark">
+                <div class="cl-caption text-white-50 mb-1">Resolution Rate</div>
+                <div class="cl-stat-number text-white">{{ analytics.totals.resolution_rate_pct }}%</div>
+              </div>
+            </div>
+          </div>
+          <div class="mt-3 cl-caption text-white-50">
+            Includes {{ analytics.totals.real_reports }} citizen report(s) and {{ analytics.totals.demo_reports }} demo sample(s).
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="cl-section">
+  <div class="cl-container">
+    <div class="text-center mb-5">
+      <div class="cl-eyebrow">Workflow</div>
+      <h2 class="cl-display-lg mb-2">How CivicLens Works</h2>
+      <p class="text-muted mb-0">Three calm, transparent steps from reporting an issue to verified resolution.</p>
+    </div>
+
+    <div class="row g-4 mb-5">
+      <div class="col-md-4">
+        <div class="cl-card cl-card-hover p-4 h-100">
+          <div class="cl-stat-icon mb-3">
+            <i data-lucide="camera"></i>
+          </div>
+          <h5 class="cl-heading-md mb-2">1. Capture the Problem</h5>
+          <p class="text-muted small mb-0">Upload a photograph, add a short description, and pin the exact coordinates via GPS or map.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="cl-card cl-card-hover p-4 h-100">
+          <div class="cl-stat-icon mb-3">
+            <i data-lucide="cpu"></i>
+          </div>
+          <h5 class="cl-heading-md mb-2">2. AI Suggests &amp; Checks</h5>
+          <p class="text-muted small mb-0">AI suggests the category with confidence scoring and flags nearby duplicates with clear reasons.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="cl-card cl-card-hover p-4 h-100">
+          <div class="cl-stat-icon mb-3">
+            <i data-lucide="check-circle-2"></i>
+          </div>
+          <h5 class="cl-heading-md mb-2">3. Community Tracks Progress</h5>
+          <p class="text-muted small mb-0">Neighbors support urgent issues and follow a 4-step resolution timeline updated by reviewers.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-sm-6 col-lg-3">
+        <div class="cl-card p-3 h-100">
+          <div class="fw-semibold small mb-1">Photo Category Triage</div>
+          <div class="cl-caption">AI suggestion with confidence score and manual override.</div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="cl-card p-3 h-100">
+          <div class="fw-semibold small mb-1">Nearby Duplicate Check</div>
+          <div class="cl-caption">Distance + text similarity alerts before creating duplicates.</div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="cl-card p-3 h-100">
+          <div class="fw-semibold small mb-1">Community Support</div>
+          <div class="cl-caption">Citizens can upvote nearby reports to confirm neighborhood impact.</div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="cl-card p-3 h-100">
+          <div class="fw-semibold small mb-1">Audited Admin Console</div>
+          <div class="cl-caption">Role-protected workflow with status history and live charts.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="cl-section cl-section-soft">
+  <div class="cl-container">
+    <div class="cl-section-header">
+      <div>
+        <div class="cl-eyebrow">Geospatial View</div>
+        <h3 class="cl-display-lg mb-2">Interactive Civic Issue Map</h3>
+        <div class="cl-legend-bar">
+          <span class="cl-legend-item"><span class="cl-legend-dot" style="background:#64748B;"></span>Pending</span>
+          <span class="cl-legend-item"><span class="cl-legend-dot" style="background:#F59E0B;"></span>Under Review</span>
+          <span class="cl-legend-item"><span class="cl-legend-dot" style="background:#60A5FA;"></span>In Progress</span>
+          <span class="cl-legend-item"><span class="cl-legend-dot" style="background:#34D399;"></span>Resolved</span>
+        </div>
+      </div>
+      <a href="{{ url_for('citizen.explore') }}" class="btn btn-cl-secondary-light btn-sm">Open Full Explorer</a>
+    </div>
+    <div class="cl-map-wrapper">
+      <div id="landingMap" class="cl-map"></div>
+    </div>
+  </div>
+</section>
+
+<section class="cl-section">
+  <div class="cl-container">
+    <div class="cl-section-header">
+      <div>
+        <div class="cl-eyebrow">Recent Activity</div>
+        <h3 class="cl-display-lg mb-1">Recent Reported Issues</h3>
+        <p class="text-muted mb-0 small">Latest verified and pending reports from the CivicLens database.</p>
+      </div>
+      <a href="{{ url_for('citizen.explore') }}" class="btn btn-cl-secondary-light btn-sm">View All Issues</a>
+    </div>
+
+    {% if recent_reports %}
+      <div class="row g-4">
+        {% for report in recent_reports %}
+          <div class="col-md-6 col-lg-4">
+            <div class="cl-card cl-card-hover h-100">
+              <a href="{{ url_for('citizen.issue_details', complaint_id=report.complaint_id) }}" class="cl-issue-card-link">
+                <img src="{{ url_for('citizen.serve_upload', filename=report.image_filename) }}" alt="{{ report.title }}" class="cl-issue-thumb" loading="lazy" />
+                <div class="p-3 d-flex flex-column flex-grow-1">
+                  <div class="d-flex justify-content-between align-items-center gap-2 mb-2 flex-wrap">
+                    {{ status_chip(report.status) }}
+                    {% if report.is_demo %}
+                      <span class="badge bg-light text-secondary border">Demo</span>
+                    {% endif %}
+                  </div>
+                  <h6 class="cl-heading-md mb-1">{{ report.title }}</h6>
+                  <div class="cl-caption mb-2">{{ report.category }} &middot; {{ report.location_text }}</div>
+                  <p class="small text-secondary flex-grow-1 mb-3">{{ report.description[:105] }}{% if report.description|length > 105 %}...{% endif %}</p>
+                  <div class="d-flex justify-content-between align-items-center pt-2 border-top cl-caption">
+                    <span class="cl-kpi-value fw-semibold">{{ report.support_count }} me too</span>
+                    <span>{{ report.created_at.strftime('%b %d') }}{% if report.is_demo %} &middot; Demo{% endif %}</span>
+                  </div>
+                </div>
+              </a>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="cl-card cl-empty-state">
+        <div class="cl-empty-icon"><i data-lucide="inbox"></i></div>
+        <h5 class="cl-heading-lg mb-2">No Civic Issues Reported Yet</h5>
+        <p class="text-muted mb-3">Be the first to report an infrastructure issue in your neighborhood.</p>
+        <a href="{{ url_for('citizen.report_issue') }}" class="btn btn-cl-primary">Submit First Report</a>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const mapCtrl = CivicMap.initIssueMap("landingMap");
+    if (mapCtrl) {
+      mapCtrl.loadMarkers();
+    }
+  });
+</script>
+{% endblock %}

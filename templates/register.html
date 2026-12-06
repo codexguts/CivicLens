@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Register — CivicLens{% endblock %}
+
+{% block content %}
+<div class="cl-container py-5">
+  <div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+      <div class="cl-card p-4 p-md-5">
+        <div class="text-center mb-4">
+          <div class="cl-stat-icon mx-auto mb-3">
+            <i data-lucide="user-plus"></i>
+          </div>
+          <h3 class="cl-heading-lg mb-1">Create Citizen Account</h3>
+          <p class="text-muted small mb-0">Report infrastructure issues, support local complaints, and track updates.</p>
+        </div>
+
+        <form method="post" novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <div class="mb-3">
+            <label for="name" class="form-label small fw-semibold">Full Name</label>
+            <input type="text" id="name" name="name" value="{{ form_data.name }}" class="form-control" placeholder="Aarav Mehta" minlength="2" maxlength="120" required />
+          </div>
+          <div class="mb-3">
+            <label for="email" class="form-label small fw-semibold">Email Address</label>
+            <input type="email" id="email" name="email" value="{{ form_data.email }}" class="form-control" placeholder="name@example.com" required />
+          </div>
+          <div class="mb-3">
+            <label for="password" class="form-label small fw-semibold">Password</label>
+            <input type="password" id="password" name="password" class="form-control" placeholder="Minimum 8 characters" minlength="8" required />
+          </div>
+          <div class="mb-4">
+            <label for="confirm_password" class="form-label small fw-semibold">Confirm Password</label>
+            <input type="password" id="confirm_password" name="confirm_password" class="form-control" placeholder="Re-enter password" minlength="8" required />
+          </div>
+          <button type="submit" class="btn btn-cl-primary w-100">Create Account</button>
+        </form>
+
+        <div class="text-center mt-4 small text-muted">
+          Already registered?
+          <a href="{{ url_for('auth.login') }}" class="fw-semibold text-decoration-none">Sign in here</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,90 @@
+{
+  "architecture": "MobileNetV2",
+  "pretrained_backbone": true,
+  "dataset_dir": "ml\\dataset",
+  "total_images": 80,
+  "train_images": 64,
+  "val_images": 16,
+  "classes": [
+    "Broken streetlight",
+    "Garbage",
+    "Other",
+    "Pothole",
+    "Water leakage"
+  ],
+  "best_val_accuracy": 0.5625,
+  "epochs": [
+    {
+      "epoch": 1,
+      "train_loss": 1.6255,
+      "train_accuracy": 0.2656,
+      "val_accuracy": 0.25
+    },
+    {
+      "epoch": 2,
+      "train_loss": 1.4926,
+      "train_accuracy": 0.4688,
+      "val_accuracy": 0.125
+    },
+    {
+      "epoch": 3,
+      "train_loss": 1.4397,
+      "train_accuracy": 0.4219,
+      "val_accuracy": 0.0625
+    },
+    {
+      "epoch": 4,
+      "train_loss": 1.3011,
+      "train_accuracy": 0.5156,
+      "val_accuracy": 0.25
+    },
+    {
+      "epoch": 5,
+      "train_loss": 1.1779,
+      "train_accuracy": 0.7031,
+      "val_accuracy": 0.4375
+    },
+    {
+      "epoch": 6,
+      "train_loss": 1.1351,
+      "train_accuracy": 0.7344,
+      "val_accuracy": 0.4375
+    },
+    {
+      "epoch": 7,
+      "train_loss": 1.0133,
+      "train_accuracy": 0.8281,
+      "val_accuracy": 0.4375
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.9354,
+      "train_accuracy": 0.8906,
+      "val_accuracy": 0.4375
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.9196,
+      "train_accuracy": 0.875,
+      "val_accuracy": 0.4375
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.8376,
+      "train_accuracy": 0.8906,
+      "val_accuracy": 0.5
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.7947,
+      "train_accuracy": 0.8906,
+      "val_accuracy": 0.5
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.7346,
+      "train_accuracy": 0.8906,
+      "val_accuracy": 0.5625
+    }
+  ]
+}

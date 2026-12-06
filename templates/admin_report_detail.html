@@ -1,0 +1,153 @@
+{% extends "admin_base.html" %}
+{% from "macros.html" import status_chip %}
+{% block title %}Review {{ report.complaint_id }} — CivicLens Admin{% endblock %}
+
+{% block admin_content %}
+<div class="mb-3 d-flex justify-content-between align-items-center">
+  <a href="{{ url_for('admin.reports_list') }}" class="text-decoration-none small text-muted">&larr; Back to All Reports</a>
+  <span class="cl-badge-live cl-kpi-value">{{ report.complaint_id }}</span>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="cl-card overflow-hidden mb-4">
+      <img src="{{ url_for('citizen.serve_upload', filename=report.image_filename) }}" alt="{{ report.title }}" class="w-100" style="max-height:380px;object-fit:cover;" loading="lazy" />
+      <div class="p-4">
+        <div class="d-flex flex-wrap gap-2 mb-2">
+          {{ status_chip(report.status) }}
+        </div>
+        <h3 class="cl-heading-lg mb-2">{{ report.title }}</h3>
+        <div class="small text-muted mb-3">
+          Submitted by <strong>{{ report.author.name }}</strong> ({{ report.author.email }}) &middot;
+          {{ report.created_at.strftime('%Y-%m-%d %H:%M') }} UTC &middot;
+          <strong>{{ report.support_count }}</strong> community support(s)
+        </div>
+        <p class="mb-4">{{ report.description }}</p>
+
+        <div class="row g-3">
+          <div class="col-12">
+            <div class="p-3 rounded-3 bg-light border h-100">
+              <div class="small fw-bold mb-1">AI Image Classification Review</div>
+              {% if report.ai_status == 'predicted' %}
+                <div class="small text-success fw-semibold">{{ report.ai_predicted_category }} ({{ (report.ai_confidence * 100)|round|int }}%)</div>
+                {% if report.ai_predicted_category != report.category %}
+                  <div class="small text-warning mt-1">Citizen corrected category to: <strong>{{ report.category }}</strong></div>
+                {% endif %}
+              {% elif report.ai_status == 'uncertain' %}
+                <div class="small text-warning fw-semibold">Uncertain Prediction ({{ (report.ai_confidence * 100)|round|int if report.ai_confidence is not none else 0 }}%)</div>
+              {% else %}
+                <div class="small text-muted">Manual fallback mode (no trained MobileNetV2 model active).</div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {% if duplicate_flags or matched_by %}
+      <div class="cl-card p-4 mb-4">
+        <h5 class="fw-bold mb-3" style="color:var(--cl-navy);">Linked Duplicate Signals</h5>
+        {% for f in duplicate_flags %}
+          <div class="border rounded-3 p-3 mb-2">
+            <div class="small fw-semibold">
+              Matched Existing Report:
+              <a href="{{ url_for('admin.report_detail', complaint_id=f.existing_report.complaint_id) }}">{{ f.existing_report.complaint_id }} — {{ f.existing_report.title }}</a>
+            </div>
+            <div class="small text-muted">Distance: {{ f.distance_meters }} m &middot; Text Similarity: {{ (f.similarity_score * 100)|round|int }}% &middot; Match Score: {{ (f.combined_score * 100)|round|int }}% &middot; Flag Status: {{ f.status }}</div>
+          </div>
+        {% endfor %}
+        {% for f in matched_by %}
+          <div class="border rounded-3 p-3 mb-2">
+            <div class="small fw-semibold">
+              Referenced as Existing Target by:
+              <a href="{{ url_for('admin.report_detail', complaint_id=f.new_report.complaint_id) }}">{{ f.new_report.complaint_id }} — {{ f.new_report.title }}</a>
+            </div>
+            <div class="small text-muted">Distance: {{ f.distance_meters }} m &middot; Similarity: {{ (f.similarity_score * 100)|round|int }}%</div>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="cl-card p-4">
+      <h5 class="fw-bold mb-3" style="color:var(--cl-navy);">Audit Trail &amp; Resolution Notes</h5>
+      <div class="vstack gap-3">
+        {% for entry in history %}
+          <div class="border-start border-3 border-primary ps-3">
+            <div class="d-flex justify-content-between">
+              <span class="fw-semibold small">{{ entry.old_status }} &rarr; {{ entry.new_status }}</span>
+              <span class="small text-muted">{{ entry.changed_at.strftime('%Y-%m-%d %H:%M') }} UTC</span>
+            </div>
+            <div class="small text-secondary mt-1">{{ entry.notes }}</div>
+            {% if entry.admin %}
+              <div class="text-muted" style="font-size:0.75rem;">Administrator: {{ entry.admin.name }}</div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="cl-card p-4 mb-4">
+      <h5 class="fw-bold mb-3" style="color:var(--cl-navy);">Update Status &amp; Resolution</h5>
+      <form method="post" action="{{ url_for('admin.update_report', complaint_id=report.complaint_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Complaint Status</label>
+          <select name="status" class="form-select" required>
+            {% for st in statuses %}
+              <option value="{{ st }}" {% if report.status == st %}selected{% endif %}>{{ st }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Verified Category</label>
+          <select name="category" class="form-select" required>
+            {% for cat in categories %}
+              <option value="{{ cat }}" {% if report.category == cat %}selected{% endif %}>{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Admin-Assessed Severity</label>
+          <select name="admin_severity" class="form-select">
+            <option value="low" {% if report.admin_severity == 'low' %}selected{% endif %}>Low</option>
+            <option value="medium" {% if report.admin_severity == 'medium' %}selected{% endif %}>Medium</option>
+            <option value="high" {% if report.admin_severity == 'high' %}selected{% endif %}>High</option>
+          </select>
+        </div>
+
+
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Resolution / Verification Notes</label>
+          <textarea name="notes" rows="3" class="form-control" placeholder="Add inspection details, department routing notes, or resolution summary..."></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-cl-primary w-100 py-2">Save Status Update</button>
+      </form>
+    </div>
+
+    <div class="cl-card p-3">
+      <h6 class="fw-bold mb-2" style="color:var(--cl-navy);">Issue Location</h6>
+      <div class="small text-muted mb-2">{{ report.location_text }} ({{ report.latitude|round(5) }}, {{ report.longitude|round(5) }})</div>
+      <div id="adminDetailMap" class="cl-map cl-map-sm"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const lat = {{ report.latitude }};
+  const lng = {{ report.longitude }};
+  const map = L.map("adminDetailMap").setView([lat, lng], 15);
+  CivicMap.attachThemeTiles(map);
+  L.marker([lat, lng]).addTo(map).bindPopup("{{ report.complaint_id }}").openPopup();
+});
+</script>
+{% endblock %}

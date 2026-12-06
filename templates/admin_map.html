@@ -1,0 +1,72 @@
+{% extends "admin_base.html" %}
+{% from "macros.html" import status_chip %}
+{% block title %}Admin Map View — CivicLens{% endblock %}
+
+{% block admin_content %}
+<div class="cl-page-header">
+  <div>
+    <div class="cl-eyebrow">Admin Console</div>
+    <h2 class="cl-page-title">Administrative Issue Map</h2>
+    <p class="text-muted mb-0 small">Monitor spatial clusters across all statuses including rejected complaints.</p>
+  </div>
+</div>
+
+<div class="cl-card p-3 mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Category</label>
+      <select id="adminMapCategory" class="form-select form-select-sm">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+          <option value="{{ cat }}">{{ cat }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Status</label>
+      <select id="adminMapStatus" class="form-select form-select-sm">
+        <option value="">All Statuses</option>
+        {% for st in statuses %}
+          <option value="{{ st }}">{{ st }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4 d-flex align-items-center gap-2">
+      <button type="button" id="btnApplyAdminMap" class="btn btn-cl-primary btn-sm w-100">Refresh Map</button>
+    </div>
+  </div>
+</div>
+
+<div class="cl-card p-3">
+  <div class="cl-legend-bar mb-2">
+    <span class="cl-legend-item"><span class="cl-legend-dot" style="background:#64748B;"></span>Pending</span>
+    <span class="cl-legend-item"><span class="cl-legend-dot" style="background:#F59E0B;"></span>Under Review</span>
+    <span class="cl-legend-item"><span class="cl-legend-dot" style="background:#60A5FA;"></span>In Progress</span>
+    <span class="cl-legend-item"><span class="cl-legend-dot" style="background:#34D399;"></span>Resolved</span>
+    <span class="cl-legend-item"><span class="cl-legend-dot" style="background:#475569;"></span>Rejected</span>
+  </div>
+  <div class="cl-map-wrapper">
+    <div id="adminFullMap" class="cl-map cl-map-lg"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const mapCtrl = CivicMap.initIssueMap("adminFullMap", { adminLinks: true });
+  if (!mapCtrl) return;
+
+  function refresh() {
+    mapCtrl.loadMarkers({
+      category: document.getElementById("adminMapCategory").value,
+      status: document.getElementById("adminMapStatus").value,
+      include_rejected: true,
+    });
+  }
+
+  document.getElementById("btnApplyAdminMap").addEventListener("click", refresh);
+  refresh();
+});
+</script>
+{% endblock %}

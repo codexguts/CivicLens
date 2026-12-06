@@ -1,0 +1,418 @@
+{% extends "base.html" %}
+{% from "macros.html" import status_chip %}
+{% block title %}Report a Civic Issue — CivicLens{% endblock %}
+
+{% block content %}
+<div class="cl-container py-4">
+  <div class="cl-page-header">
+    <div>
+      <div class="cl-eyebrow">New Submission</div>
+      <h2 class="cl-page-title">Report a Civic Issue</h2>
+      <p class="text-muted mb-0">Upload a photograph, pin the location, and review AI category suggestions.</p>
+    </div>
+    <a href="{{ url_for('citizen.explore') }}" class="btn btn-cl-secondary-light btn-sm">Explore Existing Issues</a>
+  </div>
+
+  {% if duplicate_matches %}
+    <div class="alert alert-warning border-warning rounded-4 p-4 mb-4 shadow-sm">
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <i data-lucide="alert-triangle"></i>
+        <h5 class="fw-bold mb-0">Potential Duplicate Report(s) Detected</h5>
+      </div>
+      <p class="small mb-3">
+        Existing complaints nearby share a similar description. You may support an existing report instead of creating a duplicate, or confirm submitting this as a new report.
+      </p>
+      <div class="row g-3 mb-3">
+        {% for m in duplicate_matches %}
+          <div class="col-md-6">
+            <div class="bg-white border rounded-3 p-3 h-100">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="fw-bold text-dark">{{ m.complaint_id }}</span>
+                <span class="status-badge status-{{ m.status|lower|replace(' ', '-') }}">{{ m.status }}</span>
+              </div>
+              <div class="fw-semibold small mb-1">{{ m.title }}</div>
+              <div class="small text-muted mb-2">
+                Distance: <strong>{{ m.distance_meters }} m</strong> &middot;
+                Text Similarity: <strong>{{ m.similarity_pct }}%</strong> &middot;
+                Match Score: <strong>{{ m.combined_pct }}%</strong> &middot;
+                Supports: <strong>{{ m.support_count }}</strong>
+              </div>
+              <a href="{{ url_for('citizen.issue_details', complaint_id=m.complaint_id) }}" class="btn btn-sm btn-outline-primary rounded-3">
+                View &amp; Support Existing Report
+              </a>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      <button type="button" id="btnConfirmSubmitAnyway" class="btn btn-cl-navy btn-sm">
+        Submit as New Report Anyway
+      </button>
+    </div>
+  {% endif %}
+
+  <form id="reportForm" method="post" enctype="multipart/form-data" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <input type="hidden" id="confirmDuplicateOverride" name="confirm_duplicate_override" value="0" />
+    <input type="hidden" id="useStagedUpload" name="use_staged_upload" value="{{ '1' if staged_filename else '0' }}" />
+
+    <div class="row g-4">
+      <div class="col-lg-6">
+        <div class="cl-card p-4 h-100">
+          <h5 class="fw-bold mb-3" style="color:var(--cl-navy);">1. Issue Photo &amp; AI Analysis</h5>
+
+          <div class="mb-3">
+            <label for="imageInput" class="form-label fw-semibold">Upload Photograph (JPG, JPEG, PNG &middot; Max 5 MB) *</label>
+            <input type="file" id="imageInput" name="image" accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="form-control" {% if not staged_filename %}required{% endif %} />
+          </div>
+
+          <div class="cl-upload-preview mb-3" id="imagePreviewBox">
+            {% if staged_filename %}
+              <img src="{{ url_for('citizen.serve_upload', filename=staged_filename) }}" alt="Uploaded issue preview" />
+            {% else %}
+              <div class="text-center text-muted p-4" id="previewPlaceholder">
+                <i data-lucide="image" style="width:36px;height:36px;" class="mb-2"></i>
+                <div class="small">Image preview and AI analysis will appear here</div>
+              </div>
+            {% endif %}
+          </div>
+
+          <div id="aiResultBox" class="p-3 rounded-3 border bg-light mb-3">
+            {% if ai_result %}
+              <div class="fw-semibold">{{ ai_result.message }}</div>
+              {% if ai_result.confidence_pct is not none %}
+                <div class="small text-muted">Model Confidence: {{ ai_result.confidence_pct }}%</div>
+              {% endif %}
+            {% elif classifier_status.model_loaded %}
+              <div class="small text-secondary">
+                <strong>MobileNetV2 Ready:</strong> Select an image to run automatic category detection.
+              </div>
+            {% else %}
+              <div class="small text-secondary">
+                <strong>AI Status (Manual Fallback Mode):</strong> No trained MobileNetV2 weights are installed yet (<code>ml/saved_models/</code>). Please select the issue category manually below.
+              </div>
+            {% endif %}
+          </div>
+
+          <h5 class="fw-bold mt-4 mb-3" style="color:var(--cl-navy);">2. Issue Details</h5>
+          <div class="mb-3">
+            <label for="title" class="form-label fw-semibold">Issue Title *</label>
+            <input type="text" id="title" name="title" value="{{ form_data.title }}" class="form-control" placeholder="e.g., Large pothole near main college gate" minlength="5" maxlength="160" required />
+          </div>
+
+          <div class="mb-3">
+            <label for="category" class="form-label fw-semibold">Issue Category *</label>
+            <select id="category" name="category" class="form-select" required>
+              <option value="">-- Select Issue Category --</option>
+              {% for cat in categories %}
+                <option value="{{ cat }}" {% if form_data.category == cat %}selected{% endif %}>{{ cat }}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text">If the AI predicts a category, you can freely accept or override it here.</div>
+          </div>
+
+          <div class="mb-0">
+            <label for="description" class="form-label fw-semibold">Detailed Description *</label>
+            <textarea id="description" name="description" rows="4" class="form-control" placeholder="Describe the severity, landmark, and safety impact..." minlength="10" required>{{ form_data.description }}</textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="cl-card p-4 h-100 d-flex flex-column">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h5 class="fw-bold mb-0" style="color:var(--cl-navy);">3. Select Issue Location *</h5>
+            <button type="button" id="btnUseCurrentLocation" class="btn btn-sm btn-cl-accent">
+              <i data-lucide="crosshair" class="me-1" style="width:15px;height:15px;"></i>Use Current Location
+            </button>
+          </div>
+
+          <p class="small text-muted mb-2">
+            Click anywhere on the map to drop a pin, or use browser geolocation (with your permission). You can also enter coordinates or a landmark manually.
+          </p>
+
+          <div id="geoStatusMsg" class="small mb-2"></div>
+          <div id="pickerMap" class="cl-map mb-3" style="height:320px;"></div>
+
+          <div class="mb-3">
+            <label for="location_text" class="form-label fw-semibold">Address / Landmark</label>
+            <input type="text" id="location_text" name="location_text" value="{{ form_data.location_text }}" class="form-control" placeholder="e.g., North College Gate, MG Road" maxlength="255" />
+          </div>
+
+          <div class="row g-2 mb-4">
+            <div class="col-6">
+              <label for="latitude" class="form-label small fw-semibold">Latitude *</label>
+              <input type="number" step="any" id="latitude" name="latitude" value="{{ form_data.latitude }}" class="form-control" placeholder="12.97160" required />
+            </div>
+            <div class="col-6">
+              <label for="longitude" class="form-label small fw-semibold">Longitude *</label>
+              <input type="number" step="any" id="longitude" name="longitude" value="{{ form_data.longitude }}" class="form-control" placeholder="77.59460" required />
+            </div>
+          </div>
+
+          <div class="mt-auto">
+            <button type="submit" id="btnSubmitReport" class="btn btn-cl-primary w-100 py-2 fs-6">
+              <i data-lucide="send" class="me-2" style="width:17px;height:17px;"></i>Submit Civic Issue Report
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- Client-side Duplicate Detection Modal -->
+<div class="modal fade" id="duplicateModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content rounded-4">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title fw-bold text-warning">Potential Duplicate Report(s) Nearby</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-muted">
+          Our duplicate detector (Haversine distance + TF-IDF similarity) found similar reports nearby. Supporting an existing report avoids duplicate entries and boosts its priority.
+        </p>
+        <div id="duplicateMatchesList" class="vstack gap-2"></div>
+      </div>
+      <div class="modal-footer border-0">
+        <button type="button" class="btn btn-outline-secondary rounded-3" data-bs-dismiss="modal">Go Back &amp; Edit</button>
+        <button type="button" id="btnModalSubmitAnyway" class="btn btn-cl-navy">Submit New Report Anyway</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
+  const form = document.getElementById("reportForm");
+  const imageInput = document.getElementById("imageInput");
+  const previewBox = document.getElementById("imagePreviewBox");
+  const aiResultBox = document.getElementById("aiResultBox");
+  const categorySelect = document.getElementById("category");
+  const latInput = document.getElementById("latitude");
+  const lngInput = document.getElementById("longitude");
+  const overrideInput = document.getElementById("confirmDuplicateOverride");
+
+  function escapeHtml(text) {
+    const div = document.createElement("div");
+    div.textContent = text == null ? "" : String(text);
+    return div.innerHTML;
+  }
+
+  // 1. Live Image Preview + AI Classification
+  imageInput?.addEventListener("change", async function () {
+    const file = imageInput.files[0];
+    if (!file) return;
+
+    document.getElementById("useStagedUpload").value = "0";
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      previewBox.innerHTML = `<img src="${e.target.result}" alt="Preview" />`;
+    };
+    reader.readAsDataURL(file);
+
+    aiResultBox.innerHTML = `
+      <div class="d-flex align-items-center gap-2 small text-primary fw-semibold">
+        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+        <span>Running AI image analysis...</span>
+      </div>
+    `;
+    const body = new FormData();
+    body.append("image", file);
+
+    try {
+      const resp = await fetch("/api/classify-image", {
+        method: "POST",
+        headers: { "X-CSRFToken": csrfToken },
+        body,
+      });
+      const data = await resp.json();
+
+      if (data.status === "predicted") {
+        aiResultBox.innerHTML = `
+          <div class="fw-bold text-success">${escapeHtml(data.message)}</div>
+          <div class="small text-dark">Model Confidence: <strong>${escapeHtml(data.confidence_pct)}%</strong></div>
+          <div class="small text-muted mt-1">Category auto-selected below. You may change it if needed.</div>
+        `;
+        if (data.predicted_category) {
+          categorySelect.value = data.predicted_category;
+        }
+      } else if (data.status === "uncertain") {
+        aiResultBox.innerHTML = `
+          <div class="fw-bold text-warning">${escapeHtml(data.message)}</div>
+          <div class="small text-muted">Top suggestion: ${escapeHtml(data.predicted_category || "None")} (Model Confidence: ${escapeHtml(data.confidence_pct ?? 0)}%). Please verify category manually.</div>
+        `;
+      } else if (data.status === "fallback_manual") {
+        aiResultBox.innerHTML = `
+          <div class="fw-semibold text-secondary">Manual Fallback Mode Active</div>
+          <div class="small text-muted">${escapeHtml(data.message)}</div>
+        `;
+      } else {
+        aiResultBox.innerHTML = `<div class="small text-danger">${escapeHtml(data.message || "Could not analyze image.")}</div>`;
+      }
+    } catch (_err) {
+      aiResultBox.innerHTML = `<div class="small text-muted">AI analysis unavailable right now; please choose category manually.</div>`;
+    }
+  });
+
+  // 2. Interactive Location Picker Map
+  const initLat = parseFloat(latInput.value) || 12.9716;
+  const initLng = parseFloat(lngInput.value) || 77.5946;
+  const pickerMap = L.map("pickerMap").setView([initLat, initLng], 13);
+  CivicMap.attachThemeTiles(pickerMap);
+
+  let pinMarker = null;
+  function setPin(lat, lng) {
+    latInput.value = Number(lat).toFixed(6);
+    lngInput.value = Number(lng).toFixed(6);
+    if (pinMarker) {
+      pinMarker.setLatLng([lat, lng]);
+    } else {
+      pinMarker = L.marker([lat, lng], { draggable: true }).addTo(pickerMap);
+      pinMarker.on("dragend", function (ev) {
+        const pos = ev.target.getLatLng();
+        latInput.value = pos.lat.toFixed(6);
+        lngInput.value = pos.lng.toFixed(6);
+      });
+    }
+  }
+
+  if (latInput.value && lngInput.value) {
+    setPin(initLat, initLng);
+  }
+
+  pickerMap.on("click", function (e) {
+    setPin(e.latlng.lat, e.latlng.lng);
+  });
+
+  function syncManualCoordsToMap() {
+    const lat = parseFloat(latInput.value);
+    const lng = parseFloat(lngInput.value);
+    if (!isNaN(lat) && !isNaN(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+      if (pinMarker) {
+        pinMarker.setLatLng([lat, lng]);
+      } else {
+        pinMarker = L.marker([lat, lng], { draggable: true }).addTo(pickerMap);
+        pinMarker.on("dragend", function (ev) {
+          const pos = ev.target.getLatLng();
+          latInput.value = pos.lat.toFixed(6);
+          lngInput.value = pos.lng.toFixed(6);
+        });
+      }
+      pickerMap.setView([lat, lng], 15);
+    }
+  }
+  latInput?.addEventListener("change", syncManualCoordsToMap);
+  lngInput?.addEventListener("change", syncManualCoordsToMap);
+
+  const geoStatusMsg = document.getElementById("geoStatusMsg");
+  document.getElementById("btnUseCurrentLocation")?.addEventListener("click", function () {
+    if (!navigator.geolocation) {
+      geoStatusMsg.className = "small mb-2 text-warning";
+      geoStatusMsg.textContent = "Geolocation is not supported by this browser. Please click on the map or enter coordinates manually.";
+      return;
+    }
+    geoStatusMsg.className = "small mb-2 text-primary";
+    geoStatusMsg.textContent = "Requesting your current location...";
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        pickerMap.setView([latitude, longitude], 16);
+        setPin(latitude, longitude);
+        geoStatusMsg.className = "small mb-2 text-success fw-medium";
+        geoStatusMsg.textContent = "Pinned your current GPS location. Drag the marker if you need to fine-tune it.";
+      },
+      () => {
+        geoStatusMsg.className = "small mb-2 text-warning";
+        geoStatusMsg.textContent = "Location permission denied or unavailable. Click anywhere on the map to select the location.";
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  });
+
+  // 3. Server-side fallback confirm button
+  document.getElementById("btnConfirmSubmitAnyway")?.addEventListener("click", function () {
+    overrideInput.value = "1";
+    form.submit();
+  });
+
+  // 4. Pre-submit AJAX Duplicate Detection Check
+  const btnSubmitReport = document.getElementById("btnSubmitReport");
+  const defaultSubmitHtml = btnSubmitReport ? btnSubmitReport.innerHTML : "";
+  let dupBypass = false;
+  form?.addEventListener("submit", async function (e) {
+    if (dupBypass || overrideInput.value === "1") return;
+    if (!form.checkValidity()) return;
+
+    const lat = parseFloat(latInput.value);
+    const lng = parseFloat(lngInput.value);
+    const title = document.getElementById("title").value.trim();
+    const description = document.getElementById("description").value.trim();
+    const category = categorySelect.value;
+    if (isNaN(lat) || isNaN(lng) || !category || title.length < 5 || description.length < 10) return;
+
+    e.preventDefault();
+    if (btnSubmitReport) {
+      btnSubmitReport.disabled = true;
+      btnSubmitReport.innerHTML = `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Checking nearby duplicates...`;
+    }
+    try {
+      const resp = await fetch("/api/check-duplicates", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken,
+        },
+        body: JSON.stringify({ title, description, category, latitude: lat, longitude: lng }),
+      });
+      const data = await resp.json();
+      if (data.matches && data.matches.length > 0) {
+        const container = document.getElementById("duplicateMatchesList");
+        container.innerHTML = data.matches.map((m) => `
+          <div class="border rounded-3 p-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <strong>${escapeHtml(m.complaint_id)} — ${escapeHtml(m.title)}</strong>
+              <span class="badge bg-secondary">${escapeHtml(m.status)}</span>
+            </div>
+            <div class="small text-muted mb-2">
+              Distance: <strong>${escapeHtml(m.distance_meters)} m</strong> &middot;
+              Text Similarity: <strong>${escapeHtml(m.similarity_pct)}%</strong> &middot;
+              Match Score: <strong>${escapeHtml(m.combined_pct)}%</strong> &middot;
+              Supports: <strong>${escapeHtml(m.support_count)}</strong>
+            </div>
+            <a href="/issues/${encodeURIComponent(m.complaint_id)}" class="btn btn-sm btn-outline-primary rounded-3">
+              Open &amp; Support Existing Report
+            </a>
+          </div>
+        `).join("");
+
+        if (btnSubmitReport) {
+          btnSubmitReport.disabled = false;
+          btnSubmitReport.innerHTML = defaultSubmitHtml;
+        }
+        const modal = new bootstrap.Modal(document.getElementById("duplicateModal"));
+        modal.show();
+        return;
+      }
+    } catch (_err) {
+      // Proceed with normal server-side submission if pre-check fails
+    }
+
+    if (btnSubmitReport) {
+      btnSubmitReport.innerHTML = `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Submitting report...`;
+    }
+    dupBypass = true;
+    form.submit();
+  });
+
+  document.getElementById("btnModalSubmitAnyway")?.addEventListener("click", function () {
+    overrideInput.value = "1";
+    dupBypass = true;
+    form.submit();
+  });
+});
+</script>
+{% endblock %}

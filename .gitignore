@@ -1,0 +1,27 @@
+# Python
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Environment & Secrets
+.env
+
+# Database & Instance
+instance/
+*.db
+*.sqlite3
+
+# User Uploads (keep folder, ignore uploaded files)
+uploads/*
+!uploads/.gitkeep
+
+# Trained ML artifacts & datasets (large binaries)
+ml/saved_models/*.keras
+ml/saved_models/*.h5
+ml/saved_models/*.pt
+ml/saved_models/*.pth
+ml/dataset/*/*
+!ml/dataset/.gitkeep
+!ml/saved_models/.gitkeep

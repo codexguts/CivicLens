@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% from "macros.html" import status_chip %}
+{% block title %}Citizen Dashboard — CivicLens{% endblock %}
+
+{% block content %}
+<div class="cl-container py-4">
+  <div class="cl-page-header">
+    <div>
+      <div class="cl-eyebrow">Citizen Workspace</div>
+      <h2 class="cl-page-title">Welcome, {{ current_user.name }}</h2>
+      <p class="text-muted mb-0">Track your submitted civic reports, status updates, and nearby neighborhood issues.</p>
+    </div>
+    <a href="{{ url_for('citizen.report_issue') }}" class="btn btn-cl-primary">
+      <i data-lucide="camera" style="width:18px;height:18px;"></i>Report an Issue
+    </a>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="cl-card p-4 h-100">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="cl-caption fw-semibold">Total Reports Submitted</div>
+            <div class="cl-stat-number mt-2">{{ total_submitted }}</div>
+          </div>
+          <div class="cl-stat-icon">
+            <i data-lucide="file-text"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="cl-card p-4 h-100">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="cl-caption fw-semibold">Reports Under Progress</div>
+            <div class="cl-stat-number mt-2" style="color:var(--cl-status-progress);">{{ in_progress_count }}</div>
+          </div>
+          <div class="cl-stat-icon">
+            <i data-lucide="clock"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="cl-card p-4 h-100">
+        <div class="d-flex justify-content-between align-items-center">
+          <div>
+            <div class="cl-caption fw-semibold">Resolved Reports</div>
+            <div class="cl-stat-number mt-2" style="color:var(--cl-status-resolved);">{{ resolved_count }}</div>
+          </div>
+          <div class="cl-stat-icon">
+            <i data-lucide="check-circle"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <div class="col-lg-7">
+      <div class="cl-card p-3 h-100">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <div>
+            <h5 class="cl-heading-md mb-1">Nearby Issues Map</h5>
+            <div class="cl-legend-bar">
+              <span class="cl-legend-item"><span class="cl-legend-dot" style="background:#64748B;"></span>Pending</span>
+              <span class="cl-legend-item"><span class="cl-legend-dot" style="background:#F59E0B;"></span>Review</span>
+              <span class="cl-legend-item"><span class="cl-legend-dot" style="background:#60A5FA;"></span>In Progress</span>
+              <span class="cl-legend-item"><span class="cl-legend-dot" style="background:#34D399;"></span>Resolved</span>
+            </div>
+          </div>
+          <button type="button" id="btnCitizenLocate" class="btn btn-sm btn-cl-accent">
+            <i data-lucide="navigation" style="width:14px;height:14px;"></i>Use My Location
+          </button>
+        </div>
+        <div id="citizenGeoMsg" class="small mb-2"></div>
+        <div class="cl-map-wrapper">
+          <div id="citizenMap" class="cl-map cl-map-sm"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="cl-card p-4 h-100">
+        <h5 class="cl-heading-md mb-3">Recent Activity &amp; Feedback</h5>
+        {% if recent_updates %}
+          <div class="list-group list-group-flush">
+            {% for item in recent_updates %}
+              <div class="list-group-item px-0">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <a href="{{ url_for('citizen.issue_details', complaint_id=item.report.complaint_id) }}" class="fw-semibold text-decoration-none cl-kpi-value">
+                    {{ item.report.complaint_id }}
+                  </a>
+                  {{ status_chip(item.new_status) }}
+                </div>
+                <div class="small text-secondary">{{ item.notes }}</div>
+                <div class="cl-caption mt-1">{{ item.changed_at.strftime('%Y-%m-%d %H:%M') }} UTC</div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="cl-empty-state py-4">
+            <div class="cl-empty-icon"><i data-lucide="bell"></i></div>
+            <div class="fw-semibold mb-1">No Status Updates Yet</div>
+            <p class="small text-muted mb-3">Updates from reviewers on your reports will appear here.</p>
+            <a href="{{ url_for('citizen.report_issue') }}" class="btn btn-sm btn-cl-primary">Submit a Report</a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="cl-card p-4">
+    <div class="cl-section-header">
+      <h5 class="cl-heading-md mb-0">My Recent Reports</h5>
+      <a href="{{ url_for('citizen.my_reports') }}" class="btn btn-sm btn-cl-secondary-light">View All</a>
+    </div>
+
+    {% if my_reports %}
+      <div class="table-responsive">
+        <table class="table cl-table mb-0">
+          <thead>
+            <tr>
+              <th>Complaint ID</th>
+              <th>Title</th>
+              <th>Category</th>
+              <th>Status</th>
+              <th>Supports</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in my_reports %}
+              <tr>
+                <td class="fw-semibold cl-id-cell">{{ r.complaint_id }}</td>
+                <td class="fw-medium">{{ r.title }}</td>
+                <td class="text-muted">{{ r.category }}</td>
+                <td>{{ status_chip(r.status) }}</td>
+                <td class="cl-kpi-value fw-semibold">{{ r.support_count }}</td>
+                <td class="text-end">
+                  <a href="{{ url_for('citizen.issue_details', complaint_id=r.complaint_id) }}" class="btn btn-sm btn-cl-secondary-light">View</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="cl-empty-state py-4">
+        <div class="cl-empty-icon"><i data-lucide="clipboard-plus"></i></div>
+        <div class="fw-semibold mb-1">No Civic Issues Submitted Yet</div>
+        <p class="small text-muted mb-3">Report a local issue with a photo and map pin to start tracking progress.</p>
+        <a href="{{ url_for('citizen.report_issue') }}" class="btn btn-sm btn-cl-primary">Report First Issue</a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const mapCtrl = CivicMap.initIssueMap("citizenMap");
+    if (!mapCtrl) return;
+    mapCtrl.loadMarkers();
+    const geoMsg = document.getElementById("citizenGeoMsg");
+    document.getElementById("btnCitizenLocate")?.addEventListener("click", function () {
+      mapCtrl.locateUser(null, geoMsg);
+    });
+  });
+</script>
+{% endblock %}

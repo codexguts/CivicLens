@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Access Denied — CivicLens{% endblock %}
+{% block content %}
+<div class="container py-5 text-center">
+  <div class="cl-card p-5 mx-auto" style="max-width:520px;">
+    <h1 class="display-4 fw-bold text-danger">403</h1>
+    <h4 class="fw-bold mb-2">Administrator Access Required</h4>
+    <p class="text-muted mb-4">You do not have permission to view this administrative page.</p>
+    <a href="{{ url_for('citizen.index') }}" class="btn btn-cl-navy">Return Home</a>
+  </div>
+</div>
+{% endblock %}

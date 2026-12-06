@@ -1,0 +1,16 @@
+{% macro status_chip(status) %}
+  <span class="status-badge status-{{ status|lower|replace(' ', '-') }}">
+    {% if status == 'Pending' %}
+      <i data-lucide="circle" style="width:13px;height:13px;"></i>
+    {% elif status == 'Under Review' %}
+      <i data-lucide="eye" style="width:13px;height:13px;"></i>
+    {% elif status == 'In Progress' %}
+      <i data-lucide="wrench" style="width:13px;height:13px;"></i>
+    {% elif status == 'Resolved' %}
+      <i data-lucide="check-circle-2" style="width:13px;height:13px;"></i>
+    {% else %}
+      <i data-lucide="x-circle" style="width:13px;height:13px;"></i>
+    {% endif %}
+    <span>{{ status }}</span>
+  </span>
+{% endmacro %}

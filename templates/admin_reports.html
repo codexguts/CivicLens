@@ -1,0 +1,112 @@
+{% extends "admin_base.html" %}
+{% from "macros.html" import status_chip %}
+{% block title %}Manage Reports — CivicLens Admin{% endblock %}
+
+{% block admin_content %}
+<div class="cl-page-header">
+  <div>
+    <div class="cl-eyebrow">Admin Console</div>
+    <h2 class="cl-page-title">Manage Civic Reports</h2>
+    <p class="text-muted mb-0 small">Filter by category, status, or duplicate flags and inspect evidence.</p>
+  </div>
+  <a href="{{ url_for('admin.admin_map') }}" class="btn btn-outline-primary btn-sm">Open Admin Map</a>
+</div>
+
+<div class="cl-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Search</label>
+      <input type="text" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="ID, title, location" />
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Category</label>
+      <select name="category" class="form-select form-select-sm">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+          <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Status</label>
+      <select name="status" class="form-select form-select-sm">
+        <option value="">All Statuses</option>
+        {% for st in statuses %}
+          <option value="{{ st }}" {% if selected_status == st %}selected{% endif %}>{{ st }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-flex align-items-center gap-2">
+      <button type="submit" class="btn btn-cl-primary btn-sm w-100">Apply</button>
+      <a href="{{ url_for('admin.reports_list') }}" class="btn btn-outline-secondary btn-sm">Clear</a>
+    </div>
+    <div class="col-12 mt-2">
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" id="dupOnly" name="duplicates" value="1" {% if duplicates_only %}checked{% endif %} />
+        <label class="form-check-label small" for="dupOnly">Show only reports flagged as potential duplicates</label>
+      </div>
+    </div>
+  </form>
+</div>
+
+<div class="cl-card p-3">
+  {% if reports %}
+    <div class="table-responsive">
+      <table class="table cl-table mb-0">
+        <thead>
+          <tr>
+            <th>Complaint ID</th>
+            <th>Issue &amp; Reporter</th>
+            <th>Category</th>
+            <th>AI Status</th>
+            <th>Status</th>
+            <th>Supports</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in reports %}
+            <tr>
+              <td class="fw-semibold cl-id-cell">
+                {{ r.complaint_id }}
+                {% if r.id in flagged_report_ids %}
+                  <div class="mt-1"><span class="badge bg-warning text-dark">Dup Flag</span></div>
+                {% endif %}
+                {% if r.is_demo %}
+                  <div class="mt-1"><span class="badge bg-secondary">Demo</span></div>
+                {% endif %}
+              </td>
+              <td>
+                <div class="fw-semibold">{{ r.title }}</div>
+                <div class="cl-caption">{{ r.author.name }} &middot; {{ r.location_text }}</div>
+              </td>
+              <td style="max-width:140px;">{{ r.category }}</td>
+              <td style="max-width:120px;">
+                {% if r.ai_status == 'predicted' %}
+                  <span style="color:var(--cl-status-resolved);" class="fw-semibold">{{ r.ai_predicted_category }} ({{ (r.ai_confidence * 100)|round|int }}%)</span>
+                {% elif r.ai_status == 'uncertain' %}
+                  <span style="color:var(--cl-status-review);" class="fw-semibold">Uncertain</span>
+                {% else %}
+                  <span class="text-muted">Manual</span>
+                {% endif %}
+              </td>
+              <td>{{ status_chip(r.status) }}</td>
+              <td class="fw-semibold cl-kpi-value">{{ r.support_count }}</td>
+              <td class="text-end">
+                <a href="{{ url_for('admin.report_detail', complaint_id=r.complaint_id) }}" class="btn btn-sm btn-cl-primary">Manage</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="cl-empty-state">
+      <div class="cl-empty-icon"><i data-lucide="filter-x"></i></div>
+      <h5 class="cl-heading-md mb-1">No Matching Civic Reports</h5>
+      <p class="text-muted small mb-3">No civic reports match the selected filters.</p>
+      <a href="{{ url_for('admin.reports_list') }}" class="btn btn-outline-secondary btn-sm">Clear Filters</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
