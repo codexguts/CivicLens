@@ -1,0 +1,169 @@
+{% extends "admin_base.html" %}
+{% from "macros.html" import status_chip, trustcheck_chip %}
+{% block title %}TrustCheck Verification Console — CivicLens Admin{% endblock %}
+
+{% block admin_content %}
+<div class="cl-page-header">
+  <div>
+    <div class="cl-eyebrow">CivicLens TrustCheck</div>
+    <h2 class="cl-page-title">AI Resolution Verification Console</h2>
+    <p class="text-muted mb-0 small">Monitor before-and-after repair evidence, Gemini Vision verdicts, manual reviews, and reopened complaints.</p>
+  </div>
+  <a href="{{ url_for('admin.reports_list') }}" class="btn btn-outline-primary btn-sm">Browse All Reports</a>
+</div>
+
+{% if notifications %}
+  <div class="cl-card p-3 mb-4">
+    <div class="small fw-bold mb-2 d-flex align-items-center gap-2">
+      <i data-lucide="bell" style="width:16px;height:16px;color:var(--cl-accent-on-dark);"></i>
+      <span>Recent TrustCheck Alerts</span>
+    </div>
+    <div class="vstack gap-2">
+      {% for note in notifications %}
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-top pt-2" style="border-color:var(--cl-hairline-on-dark) !important;">
+          <div>
+            <div class="small fw-semibold">{{ note.title }}</div>
+            <div class="cl-caption">{{ note.message }}</div>
+          </div>
+          {% if note.link_url %}
+            <a href="{{ note.link_url }}" class="btn btn-sm btn-cl-primary">Inspect</a>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl-2">
+    <a href="{{ url_for('admin.trustcheck_dashboard', filter='pending_verification') }}" class="text-decoration-none">
+      <div class="cl-card p-3 h-100 {% if selected_filter == 'pending_verification' %}border-info{% endif %}">
+        <div class="cl-caption fw-semibold">Pending Verification</div>
+        <div class="cl-stat-number mt-2" style="font-size:30px;color:var(--cl-status-progress);">{{ tc_counts.pending_verification }}</div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <a href="{{ url_for('admin.trustcheck_dashboard', filter='verified_by_ai') }}" class="text-decoration-none">
+      <div class="cl-card p-3 h-100 {% if selected_filter == 'verified_by_ai' %}border-success{% endif %}">
+        <div class="cl-caption fw-semibold">Verified by AI</div>
+        <div class="cl-stat-number mt-2" style="font-size:30px;color:var(--cl-status-resolved);">{{ tc_counts.verified_by_ai }}</div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <a href="{{ url_for('admin.trustcheck_dashboard', filter='verification_failed') }}" class="text-decoration-none">
+      <div class="cl-card p-3 h-100 {% if selected_filter == 'verification_failed' %}border-danger{% endif %}">
+        <div class="cl-caption fw-semibold">Verification Failed</div>
+        <div class="cl-stat-number mt-2" style="font-size:30px;color:var(--cl-priority-critical);">{{ tc_counts.verification_failed }}</div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <a href="{{ url_for('admin.trustcheck_dashboard', filter='manual_review_required') }}" class="text-decoration-none">
+      <div class="cl-card p-3 h-100 {% if selected_filter == 'manual_review_required' %}border-warning{% endif %}">
+        <div class="cl-caption fw-semibold">Manual Review Required</div>
+        <div class="cl-stat-number mt-2" style="font-size:30px;color:var(--cl-status-review);">{{ tc_counts.manual_review_required }}</div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <a href="{{ url_for('admin.trustcheck_dashboard', filter='awaiting_confirmation') }}" class="text-decoration-none">
+      <div class="cl-card p-3 h-100 {% if selected_filter == 'awaiting_confirmation' %}border-info{% endif %}">
+        <div class="cl-caption fw-semibold">Awaiting Citizen Confirmation</div>
+        <div class="cl-stat-number mt-2" style="font-size:30px;color:var(--cl-info-badge);">{{ tc_counts.awaiting_confirmation }}</div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <a href="{{ url_for('admin.trustcheck_dashboard', filter='reopened') }}" class="text-decoration-none">
+      <div class="cl-card p-3 h-100 {% if selected_filter == 'reopened' %}border-warning{% endif %}">
+        <div class="cl-caption fw-semibold">Reopened Complaints</div>
+        <div class="cl-stat-number mt-2" style="font-size:30px;color:var(--cl-priority-high);">{{ tc_counts.reopened }}</div>
+      </div>
+    </a>
+  </div>
+</div>
+
+<div class="cl-card p-3 mb-4">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label small fw-semibold">Search Queue</label>
+      <input type="text" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="Complaint ID, title, location" />
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">TrustCheck Stage</label>
+      <select name="filter" class="form-select form-select-sm">
+        <option value="all" {% if selected_filter == 'all' %}selected{% endif %}>All TrustCheck Reports</option>
+        <option value="pending_verification" {% if selected_filter == 'pending_verification' %}selected{% endif %}>Pending Verification</option>
+        <option value="verified_by_ai" {% if selected_filter == 'verified_by_ai' %}selected{% endif %}>Verified by AI</option>
+        <option value="verification_failed" {% if selected_filter == 'verification_failed' %}selected{% endif %}>Verification Failed</option>
+        <option value="manual_review_required" {% if selected_filter == 'manual_review_required' %}selected{% endif %}>Manual Review Required</option>
+        <option value="awaiting_confirmation" {% if selected_filter == 'awaiting_confirmation' %}selected{% endif %}>Awaiting Citizen Confirmation</option>
+        <option value="reopened" {% if selected_filter == 'reopened' %}selected{% endif %}>Reopened Complaints</option>
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-cl-primary btn-sm w-100">Filter Queue</button>
+      <a href="{{ url_for('admin.trustcheck_dashboard') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="cl-card p-3">
+  {% if reports %}
+    <div class="table-responsive">
+      <table class="table cl-table mb-0">
+        <thead>
+          <tr>
+            <th>Complaint ID</th>
+            <th>Issue &amp; Location</th>
+            <th>Current Status</th>
+            <th>AI Verdict</th>
+            <th>Confidence</th>
+            <th>Attempts</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in reports %}
+            <tr>
+              <td class="fw-semibold cl-id-cell">{{ r.complaint_id }}</td>
+              <td>
+                <div class="fw-semibold">{{ r.title }}</div>
+                <div class="cl-caption">{{ r.category }} &middot; {{ r.location_text }}</div>
+              </td>
+              <td>{{ status_chip(r.status) }}</td>
+              <td>
+                {% if r.verification_status %}
+                  {{ trustcheck_chip(r.verification_status) }}
+                {% else %}
+                  <span class="cl-caption">Not Submitted</span>
+                {% endif %}
+              </td>
+              <td class="cl-kpi-value fw-semibold">
+                {% if r.verification_confidence is not none %}
+                  {{ (r.verification_confidence * 100)|round|int }}%
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+              <td class="cl-kpi-value">{{ r.verification_attempts.count() }}</td>
+              <td class="text-end">
+                <a href="{{ url_for('admin.trustcheck_detail', complaint_id=r.complaint_id) }}" class="btn btn-sm btn-cl-primary">Inspect Verification</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="cl-empty-state">
+      <div class="cl-empty-icon"><i data-lucide="shield-check"></i></div>
+      <h5 class="cl-heading-md mb-1">No Reports in This TrustCheck Stage</h5>
+      <p class="text-muted small mb-3">Upload after-repair resolution photos from any open complaint to initiate AI verification.</p>
+      <a href="{{ url_for('admin.reports_list') }}" class="btn btn-sm btn-cl-primary">Go to Manage Reports</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -8,6 +8,11 @@ window.CivicMap = (function () {
     "Pending": "#64748B",
     "Under Review": "#F59E0B",
     "In Progress": "#60A5FA",
+    "Pending Verification": "#60A5FA",
+    "Awaiting Citizen Confirmation": "#06C6E8",
+    "Verification Failed": "#EF4444",
+    "Manual Review Required": "#F59E0B",
+    "Reopened": "#F97316",
     "Resolved": "#34D399",
     "Rejected": "#64748B",
   };

@@ -368,28 +368,41 @@ def test_11_admin_status_updates_and_audit_trail(client, app, citizen_user, admi
     upd_resp = client.post(
         f"/admin/reports/{cid}/update",
         data={
-            "status": "Resolved",
+            "status": "In Progress",
             "category": "Broken Streetlight",
             "admin_severity": "high",
             "priority_mode": "override",
             "priority": "High",
-            "notes": "Replaced faulty LED fixture and restored illumination.",
+            "notes": "Dispatched electrical crew for fixture replacement.",
         },
         follow_redirects=True,
     )
     assert upd_resp.status_code == 200
 
+    # TrustCheck rule: direct update to Resolved without after-repair photo evidence must be blocked
+    blocked_resp = client.post(
+        f"/admin/reports/{cid}/update",
+        data={
+            "status": "Resolved",
+            "category": "Broken Streetlight",
+            "admin_severity": "high",
+            "notes": "Trying to bypass TrustCheck.",
+        },
+        follow_redirects=True,
+    )
+    assert blocked_resp.status_code == 200
+
     with app.app_context():
         report = Report.query.filter_by(complaint_id=cid).first()
-        assert report.status == "Resolved"
+        assert report.status == "In Progress"
         assert report.priority == "High"
         assert report.priority_overridden is True
-        assert report.resolved_at is not None
+        assert report.resolved_at is None
 
         latest_history = report.history.order_by(ReportHistory.changed_at.desc()).first()
-        assert latest_history.new_status == "Resolved"
+        assert latest_history.new_status == "In Progress"
         assert latest_history.admin_id == admin_user["id"]
-        assert "Replaced faulty LED fixture" in latest_history.notes
+        assert "Dispatched electrical crew" in latest_history.notes
 
 
 def test_12_analytics_and_map_api_use_actual_database(client, citizen_user, admin_user):

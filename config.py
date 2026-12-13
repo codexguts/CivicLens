@@ -50,14 +50,24 @@ class Config:
     }
     CATEGORY_TO_AI_LABEL = {v: k for k, v in AI_LABEL_TO_CATEGORY.items()}
 
-    # Report Statuses
+    # Report Statuses (including TrustCheck verification lifecycle)
     REPORT_STATUSES = [
         "Pending",
         "Under Review",
         "In Progress",
+        "Pending Verification",
+        "Awaiting Citizen Confirmation",
+        "Verification Failed",
+        "Manual Review Required",
+        "Reopened",
         "Resolved",
         "Rejected",
     ]
+
+    # TrustCheck Gemini Vision Verification Settings
+    GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+    GEMINI_VISION_MODEL = os.environ.get("GEMINI_VISION_MODEL", "gemini-2.5-flash").strip()
+    GEMINI_API_TIMEOUT_SECONDS = int(os.environ.get("GEMINI_API_TIMEOUT_SECONDS", "30"))
 
     # AI Image Classifier Settings
     MODEL_DIR = str(BASE_DIR / "ml" / "saved_models")
@@ -113,3 +123,4 @@ class TestingConfig(Config):
     TESTING = True
     WTF_CSRF_ENABLED = False
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    GEMINI_API_KEY = ""

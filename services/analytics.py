@@ -87,6 +87,9 @@ def compute_platform_analytics(include_demo: bool = True) -> dict:
     ]
 
     duplicate_flags_count = DuplicateFlag.query.filter_by(status="flagged").count()
+    verified_by_ai_count = sum(
+        1 for r in reports if (r.verification_status or "") == "verified"
+    )
 
     return {
         "has_data": total > 0,
@@ -97,16 +100,34 @@ def compute_platform_analytics(include_demo: bool = True) -> dict:
             "pending": status_counts["Pending"],
             "under_review": status_counts["Under Review"],
             "in_progress": status_counts["In Progress"],
+            "pending_verification": status_counts["Pending Verification"],
+            "awaiting_confirmation": status_counts["Awaiting Citizen Confirmation"],
+            "verification_failed": status_counts["Verification Failed"],
+            "manual_review_required": status_counts["Manual Review Required"],
+            "reopened": status_counts["Reopened"],
             "resolved": resolved_count,
             "rejected": status_counts["Rejected"],
             "active": (
                 status_counts["Pending"]
                 + status_counts["Under Review"]
                 + status_counts["In Progress"]
+                + status_counts["Pending Verification"]
+                + status_counts["Awaiting Citizen Confirmation"]
+                + status_counts["Verification Failed"]
+                + status_counts["Manual Review Required"]
+                + status_counts["Reopened"]
             ),
             "resolution_rate_pct": resolution_rate_pct,
             "avg_resolution_hours": avg_resolution_hours,
             "potential_duplicates": duplicate_flags_count,
+        },
+        "trustcheck": {
+            "pending_verification": status_counts["Pending Verification"],
+            "verified_by_ai": verified_by_ai_count,
+            "verification_failed": status_counts["Verification Failed"],
+            "manual_review_required": status_counts["Manual Review Required"],
+            "awaiting_confirmation": status_counts["Awaiting Citizen Confirmation"],
+            "reopened": status_counts["Reopened"],
         },
         "by_category": {
             "labels": list(Config.ISSUE_CATEGORIES),

@@ -1,5 +1,5 @@
 {% extends "admin_base.html" %}
-{% from "macros.html" import status_chip %}
+{% from "macros.html" import status_chip, trustcheck_chip %}
 {% block title %}Review {{ report.complaint_id }} — CivicLens Admin{% endblock %}
 
 {% block admin_content %}
@@ -124,11 +124,46 @@
 
         <div class="mb-3">
           <label class="form-label small fw-semibold">Resolution / Verification Notes</label>
-          <textarea name="notes" rows="3" class="form-control" placeholder="Add inspection details, department routing notes, or resolution summary..."></textarea>
+          <textarea name="notes" rows="3" class="form-control" placeholder="Add inspection details, department routing notes, or triage summary..."></textarea>
         </div>
 
-        <button type="submit" class="btn btn-cl-primary w-100 py-2">Save Status Update</button>
+        <button type="submit" class="btn btn-cl-secondary-dark w-100 py-2">Save Triage Update</button>
       </form>
+    </div>
+
+    <div class="cl-trustcheck-panel p-4 mb-4">
+      <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+        <h5 class="cl-heading-md mb-0">TrustCheck Resolution Evidence</h5>
+        {% if report.verification_status %}
+          {{ trustcheck_chip(report.verification_status) }}
+        {% endif %}
+      </div>
+      <p class="cl-caption mb-3">
+        To resolve this issue, upload an after-repair photograph. Gemini Vision will verify the repair before sending it for citizen confirmation.
+      </p>
+      {% if report.status in ['Pending Verification', 'Awaiting Citizen Confirmation', 'Resolved'] %}
+        <div class="alert alert-info cl-alert small mb-3">
+          Currently <strong>{{ report.status }}</strong>.
+        </div>
+      {% else %}
+        <form id="adminDetailTcForm" method="post" action="{{ url_for('admin.trustcheck_submit', complaint_id=report.complaint_id) }}" enctype="multipart/form-data" class="mb-3">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">After-Repair Photo (JPG / PNG) *</label>
+            <input type="file" name="resolution_image" accept=".jpg,.jpeg,.png" class="form-control form-control-sm" required />
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Resolution Description</label>
+            <textarea name="resolution_description" rows="2" class="form-control" placeholder="Describe the completed repair..."></textarea>
+          </div>
+          <button type="submit" id="btnAdminDetailTcSubmit" class="btn btn-cl-primary w-100">
+            <i data-lucide="shield-check" style="width:16px;height:16px;"></i>Upload Evidence &amp; Verify Resolution
+          </button>
+        </form>
+      {% endif %}
+      <a href="{{ url_for('admin.trustcheck_detail', complaint_id=report.complaint_id) }}" class="btn btn-sm btn-outline-primary w-100">
+        Open Full TrustCheck Verification View &rarr;
+      </a>
     </div>
 
     <div class="cl-card p-3">
@@ -148,6 +183,14 @@ document.addEventListener("DOMContentLoaded", function () {
   const map = L.map("adminDetailMap").setView([lat, lng], 15);
   CivicMap.attachThemeTiles(map);
   L.marker([lat, lng]).addTo(map).bindPopup("{{ report.complaint_id }}").openPopup();
+
+  const tcForm = document.getElementById("adminDetailTcForm");
+  const tcBtn = document.getElementById("btnAdminDetailTcSubmit");
+  tcForm?.addEventListener("submit", function () {
+    if (!tcBtn) return;
+    tcBtn.disabled = true;
+    tcBtn.innerHTML = `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Running TrustCheck Verification...`;
+  });
 });
 </script>
 {% endblock %}

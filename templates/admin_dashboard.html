@@ -87,6 +87,66 @@
   </div>
 </div>
 
+<div class="cl-trustcheck-panel p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <div class="cl-eyebrow mb-1">TrustCheck</div>
+      <h5 class="cl-heading-md mb-0">AI Resolution Verification Queue</h5>
+    </div>
+    <a href="{{ url_for('admin.trustcheck_dashboard') }}" class="btn btn-sm btn-cl-primary">Open TrustCheck Console</a>
+  </div>
+  <div class="row g-2">
+    <div class="col-6 col-md-4 col-xl-2">
+      <a href="{{ url_for('admin.trustcheck_dashboard', filter='pending_verification') }}" class="text-decoration-none">
+        <div class="p-3 rounded-3 border h-100" style="border-color:var(--cl-hairline-on-dark) !important;">
+          <div class="cl-caption">Pending Verification</div>
+          <div class="fs-4 fw-bold cl-kpi-value mt-1" style="color:var(--cl-status-progress);">{{ analytics.trustcheck.pending_verification }}</div>
+        </div>
+      </a>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <a href="{{ url_for('admin.trustcheck_dashboard', filter='verified_by_ai') }}" class="text-decoration-none">
+        <div class="p-3 rounded-3 border h-100" style="border-color:var(--cl-hairline-on-dark) !important;">
+          <div class="cl-caption">Verified by AI</div>
+          <div class="fs-4 fw-bold cl-kpi-value mt-1" style="color:var(--cl-status-resolved);">{{ analytics.trustcheck.verified_by_ai }}</div>
+        </div>
+      </a>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <a href="{{ url_for('admin.trustcheck_dashboard', filter='verification_failed') }}" class="text-decoration-none">
+        <div class="p-3 rounded-3 border h-100" style="border-color:var(--cl-hairline-on-dark) !important;">
+          <div class="cl-caption">Verification Failed</div>
+          <div class="fs-4 fw-bold cl-kpi-value mt-1" style="color:var(--cl-priority-critical);">{{ analytics.trustcheck.verification_failed }}</div>
+        </div>
+      </a>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <a href="{{ url_for('admin.trustcheck_dashboard', filter='manual_review_required') }}" class="text-decoration-none">
+        <div class="p-3 rounded-3 border h-100" style="border-color:var(--cl-hairline-on-dark) !important;">
+          <div class="cl-caption">Manual Review Required</div>
+          <div class="fs-4 fw-bold cl-kpi-value mt-1" style="color:var(--cl-status-review);">{{ analytics.trustcheck.manual_review_required }}</div>
+        </div>
+      </a>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <a href="{{ url_for('admin.trustcheck_dashboard', filter='awaiting_confirmation') }}" class="text-decoration-none">
+        <div class="p-3 rounded-3 border h-100" style="border-color:var(--cl-hairline-on-dark) !important;">
+          <div class="cl-caption">Awaiting Confirmation</div>
+          <div class="fs-4 fw-bold cl-kpi-value mt-1" style="color:var(--cl-info-badge);">{{ analytics.trustcheck.awaiting_confirmation }}</div>
+        </div>
+      </a>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <a href="{{ url_for('admin.trustcheck_dashboard', filter='reopened') }}" class="text-decoration-none">
+        <div class="p-3 rounded-3 border h-100" style="border-color:var(--cl-hairline-on-dark) !important;">
+          <div class="cl-caption">Reopened Complaints</div>
+          <div class="fs-4 fw-bold cl-kpi-value mt-1" style="color:var(--cl-priority-high);">{{ analytics.trustcheck.reopened }}</div>
+        </div>
+      </a>
+    </div>
+  </div>
+</div>
+
 {% if analytics.has_data %}
   <div id="analyticsStatusBanner" class="cl-card p-3 small d-flex align-items-center gap-2 mb-3">
     <span class="spinner-border spinner-border-sm text-info" role="status" aria-hidden="true"></span>
@@ -259,7 +319,10 @@ document.addEventListener("DOMContentLoaded", async function () {
         labels: data.by_status.labels,
         datasets: [{
           data: data.by_status.counts,
-          backgroundColor: ["#64748B", "#F59E0B", "#60A5FA", "#34D399", "#475569"]
+          backgroundColor: [
+            "#64748B", "#F59E0B", "#60A5FA", "#3B82F6", "#06C6E8",
+            "#EF4444", "#D97706", "#F97316", "#34D399", "#475569"
+          ]
         }]
       },
       options: {

@@ -19,6 +19,9 @@
       <a class="nav-link {% if request.endpoint in ['admin.reports_list', 'admin.report_detail'] %}active{% endif %}" href="{{ url_for('admin.reports_list') }}">
         <i data-lucide="clipboard-list" style="width:17px;height:17px;"></i>Manage Reports
       </a>
+      <a class="nav-link {% if request.endpoint in ['admin.trustcheck_dashboard', 'admin.trustcheck_detail'] %}active{% endif %}" href="{{ url_for('admin.trustcheck_dashboard') }}">
+        <i data-lucide="shield-check" style="width:17px;height:17px;"></i>TrustCheck
+      </a>
       <a class="nav-link {% if request.endpoint == 'admin.admin_map' %}active{% endif %}" href="{{ url_for('admin.admin_map') }}">
         <i data-lucide="map" style="width:17px;height:17px;"></i>Admin Map View
       </a>

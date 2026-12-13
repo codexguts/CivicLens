@@ -12,8 +12,19 @@ from flask import Flask, flash, redirect, render_template, request, url_for
 from flask_login import logout_user
 from flask_wtf.csrf import CSRFError, CSRFProtect
 
+from sqlalchemy import text
 from config import Config
-from models import DuplicateFlag, Report, ReportHistory, Support, User, db, login_manager
+from models import (
+    DuplicateFlag,
+    Notification,
+    Report,
+    ReportHistory,
+    Support,
+    User,
+    VerificationAttempt,
+    db,
+    login_manager,
+)
 from models.user import utc_now
 from routes.admin import admin_bp
 from routes.api import api_bp
@@ -72,9 +83,47 @@ def create_app(config_object=Config) -> Flask:
 
     with app.app_context():
         db.create_all()
+        _ensure_trustcheck_schema()
 
     register_cli_commands(app)
     return app
+
+
+def _ensure_trustcheck_schema() -> None:
+    """Safely add TrustCheck columns to existing SQLite reports tables without data loss."""
+    if db.engine.dialect.name != "sqlite":
+        return
+    cols = {
+        row[1]
+        for row in db.session.execute(text("PRAGMA table_info(reports)")).fetchall()
+    }
+    needed_columns = {
+        "resolution_image_filename": "VARCHAR(255)",
+        "resolution_description": "TEXT NOT NULL DEFAULT ''",
+        "resolution_latitude": "FLOAT",
+        "resolution_longitude": "FLOAT",
+        "resolution_submitted_at": "DATETIME",
+        "verification_status": "VARCHAR(30)",
+        "verification_confidence": "FLOAT",
+        "verification_result_json": "TEXT",
+        "verified_at": "DATETIME",
+        "citizen_confirmation_status": "VARCHAR(30)",
+        "citizen_feedback": "TEXT NOT NULL DEFAULT ''",
+        "citizen_confirmed_at": "DATETIME",
+        "admin_reviewer_id": "INTEGER",
+        "admin_review_decision": "VARCHAR(30)",
+        "admin_review_notes": "TEXT NOT NULL DEFAULT ''",
+        "admin_reviewed_at": "DATETIME",
+    }
+    added = False
+    for col_name, col_def in needed_columns.items():
+        if col_name not in cols:
+            db.session.execute(
+                text(f"ALTER TABLE reports ADD COLUMN {col_name} {col_def}")
+            )
+            added = True
+    if added:
+        db.session.commit()
 
 
 def init_admin_account(

@@ -51,8 +51,8 @@
   --cl-r-lg: 20px;
   --cl-r-xl: 24px;
   --cl-r-pill: 9999px;
-  --cl-elev-1: 0 1px 3px rgba(15, 27, 51, 0.08);
-  --cl-elev-2: 0 8px 24px rgba(15, 27, 51, 0.12), 0 2px 6px rgba(15, 27, 51, 0.06);
+  --cl-elev-1: 0 1px 2px rgba(15, 27, 51, 0.05), 0 4px 12px rgba(15, 27, 51, 0.04);
+  --cl-elev-2: 0 12px 28px rgba(15, 27, 51, 0.11), 0 2px 6px rgba(15, 27, 51, 0.05);
   --cl-focus-ring: 0 0 0 3px rgba(45, 212, 191, 0.40);
 }
 
@@ -220,8 +220,11 @@ main {
 
 /* Sticky 64px Header — Clean Minimal Day Mode & Navy 900 Night Mode */
 .cl-navbar {
-  background-color: var(--cl-canvas);
+  background-color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--cl-hairline);
+  box-shadow: 0 1px 3px rgba(15, 27, 51, 0.04);
   min-height: 64px;
   padding: 10px 0;
 }
@@ -254,10 +257,15 @@ main {
   transition: background-color 0.16s ease, color 0.16s ease;
 }
 
-.cl-navbar .nav-link:hover,
-.cl-navbar .nav-link.active {
+.cl-navbar .nav-link:hover {
   color: var(--cl-ink);
   background-color: var(--cl-canvas-soft);
+}
+
+.cl-navbar .nav-link.active {
+  color: var(--cl-primary-press);
+  background-color: rgba(11, 127, 110, 0.09);
+  font-weight: 600;
 }
 
 .cl-nav-btn-outline {
@@ -347,6 +355,7 @@ a:focus-visible {
   background-color: var(--cl-primary);
   border: 1px solid var(--cl-primary);
   color: var(--cl-on-primary);
+  box-shadow: 0 1px 2px rgba(11, 127, 110, 0.24);
 }
 
 .btn-cl-primary:hover {
@@ -380,8 +389,9 @@ a:focus-visible {
 .btn-cl-navy,
 .btn-cl-secondary-light {
   background-color: var(--cl-canvas);
-  border: 1px solid var(--cl-ink);
+  border: 1px solid #CBD5E1;
   color: var(--cl-ink);
+  box-shadow: 0 1px 2px rgba(15, 27, 51, 0.04);
 }
 
 .btn-cl-navy:hover,
@@ -404,16 +414,26 @@ a:focus-visible {
 }
 
 /* Forms (48px tall, 12px radius) */
+.form-label {
+  color: var(--cl-ink);
+  font-weight: 600;
+}
+
 .form-control,
 .form-select {
   background-color: var(--cl-canvas);
-  border: 1px solid var(--cl-hairline-input);
+  border: 1px solid #CBD5E1;
   border-radius: var(--cl-r-md);
   color: var(--cl-ink);
   font-size: 16px;
   min-height: 48px;
   padding: 12px 16px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-control:hover,
+.form-select:hover {
+  border-color: #94A3B8;
 }
 
 .form-control-sm,
@@ -424,7 +444,11 @@ a:focus-visible {
 }
 
 .form-select {
-  padding-right: 2.25rem;
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23273951' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: right 0.9rem center;
+  background-size: 14px 10px;
   -webkit-appearance: none;
   -moz-appearance: none;
   appearance: none;
@@ -453,12 +477,13 @@ textarea.form-control {
 }
 
 .cl-card-hover {
-  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .cl-card-hover:hover {
+  transform: translateY(-2px);
   box-shadow: var(--cl-elev-2);
-  border-color: var(--cl-hairline-input);
+  border-color: #CBD5E1;
 }
 
 .cl-issue-card-link {
@@ -484,6 +509,31 @@ textarea.form-control {
   border-left-width: 4px;
   border-radius: var(--cl-r-md);
   box-shadow: var(--cl-elev-1);
+  color: var(--cl-ink);
+}
+
+.cl-alert.alert-info {
+  background-color: #F0FDF9;
+  border-color: #CCFBF1;
+  border-left-color: var(--cl-primary);
+}
+
+.cl-alert.alert-success {
+  background-color: #F0FDF4;
+  border-color: #DCFCE7;
+  border-left-color: var(--cl-success);
+}
+
+.cl-alert.alert-warning {
+  background-color: #FFFBEB;
+  border-color: #FEF3C7;
+  border-left-color: var(--cl-status-review);
+}
+
+.cl-alert.alert-danger {
+  background-color: #FEF2F2;
+  border-color: #FEE2E2;
+  border-left-color: var(--cl-error);
 }
 
 /* Hero Section (Navy 800 + 4px Teal Rule) */
@@ -628,6 +678,79 @@ textarea.form-control {
 .status-rejected {
   background-color: rgba(100, 116, 139, 0.14);
   color: #475569;
+}
+
+.status-pending-verification {
+  background-color: rgba(96, 165, 250, 0.18);
+  color: #1D4ED8;
+}
+
+.status-awaiting-citizen-confirmation {
+  background-color: rgba(6, 198, 232, 0.16);
+  color: #0E7490;
+}
+
+.status-verification-failed {
+  background-color: rgba(239, 68, 68, 0.14);
+  color: #DC2626;
+}
+
+.status-manual-review-required {
+  background-color: rgba(245, 158, 11, 0.18);
+  color: #B45309;
+}
+
+.status-reopened {
+  background-color: rgba(249, 115, 22, 0.16);
+  color: #C2410C;
+}
+
+/* CivicLens TrustCheck Panels & Badges */
+.cl-trustcheck-panel {
+  border: 1px solid rgba(11, 127, 110, 0.25);
+  border-top: 4px solid var(--cl-primary);
+  border-radius: var(--cl-r-lg);
+  background-color: var(--cl-canvas);
+  box-shadow: var(--cl-elev-1);
+}
+
+.cl-trustcheck-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: var(--cl-r-pill);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.cl-trustcheck-verified {
+  background-color: rgba(52, 211, 153, 0.18);
+  color: #047857;
+}
+
+.cl-trustcheck-not_verified {
+  background-color: rgba(239, 68, 68, 0.16);
+  color: #DC2626;
+}
+
+.cl-trustcheck-uncertain {
+  background-color: rgba(245, 158, 11, 0.18);
+  color: #B45309;
+}
+
+.cl-trustcheck-pending {
+  background-color: rgba(96, 165, 250, 0.18);
+  color: #1D4ED8;
+}
+
+.cl-compare-img {
+  width: 100%;
+  height: 240px;
+  object-fit: cover;
+  border-radius: var(--cl-r-md);
+  border: 1px solid var(--cl-hairline);
+  background-color: var(--cl-canvas-soft);
 }
 
 .priority-high {
@@ -1011,6 +1134,8 @@ textarea.form-control {
   width: 100%;
   height: 185px;
   object-fit: cover;
+  background-color: var(--cl-canvas-soft);
+  border-bottom: 1px solid var(--cl-hairline);
   border-top-left-radius: var(--cl-r-lg);
   border-top-right-radius: var(--cl-r-lg);
 }
@@ -1109,8 +1234,13 @@ textarea.form-control {
 }
 
 [data-theme="dark"] .cl-card-hover:hover {
+  transform: none;
   border-color: var(--cl-hairline-strong-on-dark);
   box-shadow: none;
+}
+
+[data-theme="dark"] .form-select {
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2394A3B8' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
 }
 
 [data-theme="dark"] .bg-white {
@@ -1240,6 +1370,74 @@ textarea.form-control {
 .cl-admin-shell .status-rejected {
   background-color: rgba(100, 116, 139, 0.24);
   color: #94A3B8;
+}
+
+[data-theme="dark"] .status-pending-verification,
+.cl-admin-shell .status-pending-verification {
+  background-color: rgba(96, 165, 250, 0.22);
+  color: #93C5FD;
+}
+
+[data-theme="dark"] .status-awaiting-citizen-confirmation,
+.cl-admin-shell .status-awaiting-citizen-confirmation {
+  background-color: rgba(6, 198, 232, 0.20);
+  color: #67E8F9;
+}
+
+[data-theme="dark"] .status-verification-failed,
+.cl-admin-shell .status-verification-failed {
+  background-color: rgba(239, 68, 68, 0.22);
+  color: #FCA5A5;
+}
+
+[data-theme="dark"] .status-manual-review-required,
+.cl-admin-shell .status-manual-review-required {
+  background-color: rgba(245, 158, 11, 0.22);
+  color: #FCD34D;
+}
+
+[data-theme="dark"] .status-reopened,
+.cl-admin-shell .status-reopened {
+  background-color: rgba(249, 115, 22, 0.22);
+  color: #FDBA74;
+}
+
+[data-theme="dark"] .cl-trustcheck-panel,
+.cl-admin-shell .cl-trustcheck-panel {
+  background-color: #142240;
+  border-color: var(--cl-hairline-on-dark);
+  border-top: 4px solid var(--cl-accent-on-dark);
+  box-shadow: none;
+}
+
+[data-theme="dark"] .cl-trustcheck-verified,
+.cl-admin-shell .cl-trustcheck-verified {
+  background-color: rgba(52, 211, 153, 0.22);
+  color: #6EE7B7;
+}
+
+[data-theme="dark"] .cl-trustcheck-not_verified,
+.cl-admin-shell .cl-trustcheck-not_verified {
+  background-color: rgba(239, 68, 68, 0.22);
+  color: #FCA5A5;
+}
+
+[data-theme="dark"] .cl-trustcheck-uncertain,
+.cl-admin-shell .cl-trustcheck-uncertain {
+  background-color: rgba(245, 158, 11, 0.22);
+  color: #FCD34D;
+}
+
+[data-theme="dark"] .cl-trustcheck-pending,
+.cl-admin-shell .cl-trustcheck-pending {
+  background-color: rgba(96, 165, 250, 0.22);
+  color: #93C5FD;
+}
+
+[data-theme="dark"] .cl-compare-img,
+.cl-admin-shell .cl-compare-img {
+  border-color: var(--cl-hairline-on-dark);
+  background-color: var(--cl-navy-800);
 }
 
 [data-theme="dark"] .priority-high,

@@ -1,0 +1,335 @@
+{% extends "admin_base.html" %}
+{% from "macros.html" import status_chip, trustcheck_chip %}
+{% block title %}TrustCheck {{ report.complaint_id }} — CivicLens Admin{% endblock %}
+
+{% block admin_content %}
+<div class="mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <div class="d-flex align-items-center gap-3">
+    <a href="{{ url_for('admin.trustcheck_dashboard') }}" class="text-decoration-none small text-muted">&larr; Back to TrustCheck Queue</a>
+    <a href="{{ url_for('admin.report_detail', complaint_id=report.complaint_id) }}" class="text-decoration-none small text-muted">Standard Review Page</a>
+  </div>
+  <span class="cl-badge-live cl-kpi-value">{{ report.complaint_id }}</span>
+</div>
+
+<div class="cl-card p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+    <div>
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        {{ status_chip(report.status) }}
+        {% if report.verification_status %}
+          {{ trustcheck_chip(report.verification_status) }}
+        {% endif %}
+        {% if report.admin_review_decision %}
+          <span class="cl-badge-live">Admin Review: {{ report.admin_review_decision|replace('_', ' ')|title }}</span>
+        {% endif %}
+      </div>
+      <h2 class="cl-page-title mb-1">{{ report.title }}</h2>
+      <div class="cl-caption">
+        <strong>Category:</strong> {{ report.category }} &middot;
+        <strong>Reporter:</strong> {{ report.author.name }} &middot;
+        <strong>Reported:</strong> {{ report.created_at.strftime('%Y-%m-%d %H:%M') }} UTC
+      </div>
+      <p class="mt-2 mb-0 small text-secondary">{{ report.description }}</p>
+    </div>
+    <div class="text-end">
+      {% if report.verification_confidence is not none %}
+        <div class="cl-caption">Latest AI Confidence</div>
+        <div class="cl-stat-number" style="font-size:32px;color:var(--cl-accent-on-dark);">
+          {{ (report.verification_confidence * 100)|round|int }}%
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if not gemini_configured %}
+  <div class="alert alert-warning cl-alert mb-4 d-flex align-items-center gap-2 small">
+    <i data-lucide="alert-triangle" style="width:18px;height:18px;flex-shrink:0;"></i>
+    <div>
+      <strong>GEMINI_API_KEY is not configured.</strong> Uploaded resolution evidence will safely escalate to <em>Manual Review Required</em> rather than simulating AI approval.
+    </div>
+  </div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="cl-trustcheck-panel p-4 mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="cl-heading-md mb-0">Before &amp; After Evidence Comparison</h5>
+        {% if latest_attempt %}
+          <span class="cl-caption cl-kpi-value">Attempt #{{ latest_attempt.attempt_number }}</span>
+        {% endif %}
+      </div>
+
+      <div class="row g-3">
+        <div class="col-md-6">
+          <div class="small fw-semibold mb-1">Before (Original Citizen Report)</div>
+          <img
+            src="{{ url_for('citizen.serve_upload', filename=report.image_filename) }}"
+            alt="Original reported issue photo"
+            class="cl-compare-img mb-2"
+            loading="lazy"
+          />
+          <div class="cl-caption cl-kpi-value">
+            Captured: {{ report.created_at.strftime('%Y-%m-%d %H:%M') }} UTC<br />
+            Location: {{ report.location_text }} ({{ report.latitude|round(5) }}, {{ report.longitude|round(5) }})
+          </div>
+        </div>
+
+        <div class="col-md-6">
+          <div class="small fw-semibold mb-1">After (Resolution Evidence)</div>
+          {% if latest_attempt %}
+            <img
+              src="{{ url_for('citizen.serve_upload', filename=latest_attempt.resolution_image_filename) }}"
+              alt="After-repair resolution photo"
+              class="cl-compare-img mb-2"
+              loading="lazy"
+            />
+            <div class="cl-caption cl-kpi-value">
+              Submitted: {{ latest_attempt.submitted_at.strftime('%Y-%m-%d %H:%M') }} UTC<br />
+              GPS:
+              {% if latest_attempt.resolution_latitude is not none and latest_attempt.resolution_longitude is not none %}
+                {{ latest_attempt.resolution_latitude|round(5) }}, {{ latest_attempt.resolution_longitude|round(5) }}
+              {% else %}
+                Not captured
+              {% endif %}
+            </div>
+            {% if latest_attempt.resolution_description %}
+              <div class="small mt-2 p-2 rounded border" style="border-color:var(--cl-hairline-on-dark) !important;">
+                <strong>Admin Note:</strong> {{ latest_attempt.resolution_description }}
+              </div>
+            {% endif %}
+          {% else %}
+            <div class="cl-upload-preview text-center p-4" style="height:240px;">
+              <div>
+                <i data-lucide="image-plus" style="width:28px;height:28px;color:var(--cl-ink-mute-on-dark);"></i>
+                <div class="cl-caption mt-2">No resolution photograph uploaded yet.</div>
+              </div>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if latest_attempt %}
+        <div class="mt-4 pt-3 border-top" style="border-color:var(--cl-hairline-on-dark) !important;">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <h6 class="cl-heading-md mb-0">Gemini Vision Analysis</h6>
+            {{ trustcheck_chip(latest_attempt.ai_verification_status) }}
+          </div>
+          <div class="row g-2 mb-2 small">
+            <div class="col-sm-4">
+              <span class="cl-caption">Same Location:</span>
+              <strong>{{ 'Yes' if latest_attempt.ai_same_location is true else ('No' if latest_attempt.ai_same_location is false else 'Uncertain') }}</strong>
+            </div>
+            <div class="col-sm-4">
+              <span class="cl-caption">Issue Resolved:</span>
+              <strong>{{ 'Yes' if latest_attempt.ai_issue_resolved is true else ('No' if latest_attempt.ai_issue_resolved is false else 'Uncertain') }}</strong>
+            </div>
+            <div class="col-sm-4">
+              <span class="cl-caption">Confidence:</span>
+              <strong class="cl-kpi-value">{{ ((latest_attempt.ai_confidence or 0) * 100)|round|int }}%</strong>
+            </div>
+          </div>
+          <p class="small mb-2"><strong>Visual Evidence:</strong> {{ latest_attempt.ai_visual_evidence }}</p>
+          <p class="small mb-2"><strong>Explanation:</strong> {{ latest_attempt.ai_reason }}</p>
+          <p class="small mb-2"><strong>Recommendation:</strong> {{ latest_attempt.ai_recommendation }}</p>
+
+          {% if latest_attempt.remaining_problems_list %}
+            <div class="mt-2">
+              <div class="small fw-semibold text-danger mb-1">Remaining Problems Identified:</div>
+              <ul class="small mb-0 ps-3">
+                {% for prob in latest_attempt.remaining_problems_list %}
+                  <li>{{ prob }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+
+    {% if report.citizen_confirmation_status %}
+      <div class="cl-card p-4 mb-4">
+        <h5 class="cl-heading-md mb-2">Citizen Feedback</h5>
+        <div class="small mb-2">
+          <strong>Decision:</strong>
+          {% if report.citizen_confirmation_status == 'confirmed' %}
+            <span class="text-success fw-semibold">Confirmed Resolved</span>
+          {% elif report.citizen_confirmation_status == 'reopened' %}
+            <span class="text-warning fw-semibold">Reopened — Issue Still Exists</span>
+          {% else %}
+            <span>Awaiting Response</span>
+          {% endif %}
+          {% if report.citizen_confirmed_at %}
+            &middot; <span class="cl-caption">{{ report.citizen_confirmed_at.strftime('%Y-%m-%d %H:%M') }} UTC</span>
+          {% endif %}
+        </div>
+        {% if report.citizen_feedback %}
+          <p class="small mb-2">{{ report.citizen_feedback }}</p>
+        {% endif %}
+        {% if latest_attempt and latest_attempt.citizen_reopen_image_filename %}
+          <div class="mt-2">
+            <div class="cl-caption mb-1">Citizen Reopen Evidence Photo:</div>
+            <img
+              src="{{ url_for('citizen.serve_upload', filename=latest_attempt.citizen_reopen_image_filename) }}"
+              alt="Citizen reopen photo"
+              class="cl-compare-img"
+              style="max-width:320px;"
+              loading="lazy"
+            />
+          </div>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <div class="cl-card p-4">
+      <h5 class="cl-heading-md mb-3">Verification Attempt History</h5>
+      {% if attempts %}
+        <div class="vstack gap-3">
+          {% for att in attempts %}
+            <div class="p-3 rounded-3 border" style="border-color:var(--cl-hairline-on-dark) !important;">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <span class="fw-semibold small cl-kpi-value">Attempt #{{ att.attempt_number }} &middot; {{ att.submitted_at.strftime('%Y-%m-%d %H:%M') }} UTC</span>
+                {{ trustcheck_chip(att.ai_verification_status) }}
+              </div>
+              <div class="d-flex gap-3 align-items-start">
+                <img
+                  src="{{ url_for('citizen.serve_upload', filename=att.resolution_image_filename) }}"
+                  alt="Attempt {{ att.attempt_number }} evidence"
+                  style="width:88px;height:66px;object-fit:cover;border-radius:8px;"
+                  loading="lazy"
+                />
+                <div class="small flex-grow-1">
+                  <div>{{ att.ai_reason or 'Analysis recorded.' }}</div>
+                  {% if att.admin_decision %}
+                    <div class="cl-caption mt-1">
+                      <strong>Manual Review ({{ att.admin_decision|replace('_', ' ')|title }}):</strong> {{ att.admin_override_notes }}
+                    </div>
+                  {% endif %}
+                  {% if att.citizen_decision %}
+                    <div class="cl-caption mt-1">
+                      <strong>Citizen ({{ att.citizen_decision|title }}):</strong> {{ att.citizen_feedback }}
+                    </div>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="cl-caption mb-0">No TrustCheck verification attempts submitted yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="cl-card p-4 mb-4">
+      <h5 class="cl-heading-md mb-2">Upload Resolution Evidence</h5>
+      <p class="cl-caption mb-3">
+        Uploading an after-repair photo transitions this issue to <strong>Pending Verification</strong> and runs Gemini Vision comparison against the original photo.
+      </p>
+
+      {% if report.status in ['Pending Verification', 'Awaiting Citizen Confirmation', 'Resolved'] %}
+        <div class="alert alert-info cl-alert small mb-0">
+          Evidence submission is locked while status is <strong>{{ report.status }}</strong>.
+        </div>
+      {% else %}
+        <form id="tcUploadForm" method="post" action="{{ url_for('admin.trustcheck_submit', complaint_id=report.complaint_id) }}" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <div class="mb-3">
+            <label for="resolutionImageInput" class="form-label small fw-semibold">After-Repair Photograph (JPG / PNG) *</label>
+            <input type="file" id="resolutionImageInput" name="resolution_image" accept=".jpg,.jpeg,.png" class="form-control form-control-sm" required />
+          </div>
+          <div class="mb-3">
+            <label for="resolutionDescriptionInput" class="form-label small fw-semibold">Resolution Description (Optional)</label>
+            <textarea id="resolutionDescriptionInput" name="resolution_description" rows="3" class="form-control" placeholder="Describe the repair completed on site..."></textarea>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Resolution Lat (Optional)</label>
+              <input type="text" id="resLatInput" name="resolution_latitude" class="form-control form-control-sm cl-kpi-value" placeholder="e.g. 12.9716" />
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Resolution Lng (Optional)</label>
+              <input type="text" id="resLngInput" name="resolution_longitude" class="form-control form-control-sm cl-kpi-value" placeholder="e.g. 77.5946" />
+            </div>
+            <div class="col-12">
+              <button type="button" id="btnCaptureResGps" class="btn btn-sm btn-outline-primary w-100">
+                <i data-lucide="crosshair" style="width:14px;height:14px;"></i>Capture My GPS Coordinates
+              </button>
+            </div>
+          </div>
+          <button type="submit" id="btnSubmitTrustCheck" class="btn btn-cl-primary w-100">
+            <i data-lucide="shield-check" style="width:17px;height:17px;"></i>Submit Evidence &amp; Run AI Verification
+          </button>
+        </form>
+      {% endif %}
+    </div>
+
+    {% if latest_attempt and report.status in ['Manual Review Required', 'Verification Failed', 'Reopened'] %}
+      <div class="cl-card p-4 mb-4">
+        <h5 class="cl-heading-md mb-2">Manual Reviewer Decision</h5>
+        <p class="cl-caption mb-3">
+          Every manual decision or override is permanently logged with your administrator ID, timestamp, and mandatory explanation.
+        </p>
+        <form method="post" action="{{ url_for('admin.trustcheck_review', complaint_id=report.complaint_id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Decision *</label>
+            <select name="decision" class="form-select form-select-sm" required>
+              <option value="approve">Approve Evidence &rarr; Send to Citizen Confirmation</option>
+              <option value="reject">Reject Evidence (Mark Verification Failed)</option>
+              <option value="request_evidence">Request Additional Repair Evidence</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Reviewer Explanation *</label>
+            <textarea name="review_notes" rows="3" class="form-control" required minlength="5" placeholder="Explain why you are approving, rejecting, or requesting new evidence..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-cl-accent w-100">Record Manual Review Decision</button>
+        </form>
+      </div>
+    {% endif %}
+
+    <div class="cl-card p-4">
+      <h6 class="cl-heading-md mb-3">Audit Trail</h6>
+      <div class="vstack gap-2">
+        {% for entry in history %}
+          <div class="border-start border-3 border-primary ps-3">
+            <div class="d-flex justify-content-between small fw-semibold">
+              <span>{{ entry.old_status }} &rarr; {{ entry.new_status }}</span>
+              <span class="cl-caption">{{ entry.changed_at.strftime('%Y-%m-%d %H:%M') }}</span>
+            </div>
+            <div class="cl-caption">{{ entry.notes }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const gpsBtn = document.getElementById("btnCaptureResGps");
+  const latInput = document.getElementById("resLatInput");
+  const lngInput = document.getElementById("resLngInput");
+  gpsBtn?.addEventListener("click", function () {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      if (latInput) latInput.value = pos.coords.latitude.toFixed(6);
+      if (lngInput) lngInput.value = pos.coords.longitude.toFixed(6);
+    });
+  });
+
+  const form = document.getElementById("tcUploadForm");
+  const btn = document.getElementById("btnSubmitTrustCheck");
+  form?.addEventListener("submit", function () {
+    if (!btn) return;
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Analyzing Before &amp; After Photos...`;
+  });
+});
+</script>
+{% endblock %}

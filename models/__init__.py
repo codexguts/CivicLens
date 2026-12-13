@@ -12,9 +12,11 @@ login_manager.login_message_category = "warning"
 from models.user import User  # noqa: E402, F401
 from models.report import (  # noqa: E402, F401
     DuplicateFlag,
+    Notification,
     Report,
     ReportHistory,
     Support,
+    VerificationAttempt,
 )
 
 

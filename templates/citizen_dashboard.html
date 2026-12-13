@@ -15,6 +15,32 @@
     </a>
   </div>
 
+  {% if awaiting_confirmation_reports %}
+    <div class="cl-trustcheck-panel p-4 mb-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div>
+          <div class="cl-eyebrow mb-1">TrustCheck Confirmation Needed</div>
+          <h5 class="cl-heading-md mb-0">Verify Reported Resolutions</h5>
+        </div>
+        <span class="cl-badge-live cl-kpi-value">{{ awaiting_confirmation_reports|length }} Pending</span>
+      </div>
+      <p class="small text-muted mb-3">
+        Administrators submitted repair evidence that passed AI verification. Please review before-and-after photos and confirm whether the problem is fixed.
+      </p>
+      <div class="vstack gap-2">
+        {% for item in awaiting_confirmation_reports %}
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-3 rounded-3 border bg-light">
+            <div>
+              <div class="fw-semibold small">{{ item.complaint_id }} — {{ item.title }}</div>
+              <div class="cl-caption">{{ item.location_text }}</div>
+            </div>
+            <a href="{{ url_for('citizen.issue_details', complaint_id=item.complaint_id) }}" class="btn btn-sm btn-cl-primary">Review &amp; Confirm</a>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
   <div class="row g-3 mb-4">
     <div class="col-md-4">
       <div class="cl-card p-4 h-100">

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import status_chip %}
+{% from "macros.html" import status_chip, trustcheck_chip %}
 {% block title %}{{ report.complaint_id }} — {{ report.title }} | CivicLens{% endblock %}
 
 {% block content %}
@@ -54,11 +54,115 @@
         </div>
       </div>
 
+      {% if latest_attempt or report.resolution_image_filename %}
+        <div class="cl-trustcheck-panel p-4 mb-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+              <div class="cl-eyebrow mb-1">CivicLens TrustCheck</div>
+              <h5 class="cl-heading-md mb-0">AI Resolution Verification</h5>
+            </div>
+            {% if report.verification_status %}
+              {{ trustcheck_chip(report.verification_status) }}
+            {% endif %}
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <div class="small fw-semibold mb-1">Original Issue Photo</div>
+              <img src="{{ url_for('citizen.serve_upload', filename=report.image_filename) }}" alt="Original issue photo" class="cl-compare-img" loading="lazy" />
+              <div class="cl-caption mt-1">Reported {{ report.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</div>
+            </div>
+            <div class="col-md-6">
+              <div class="small fw-semibold mb-1">After-Repair Resolution Photo</div>
+              {% set res_img = latest_attempt.resolution_image_filename if latest_attempt else report.resolution_image_filename %}
+              <img src="{{ url_for('citizen.serve_upload', filename=res_img) }}" alt="After-repair resolution photo" class="cl-compare-img" loading="lazy" />
+              {% if report.resolution_submitted_at %}
+                <div class="cl-caption mt-1">Submitted {{ report.resolution_submitted_at.strftime('%Y-%m-%d %H:%M') }} UTC</div>
+              {% endif %}
+            </div>
+          </div>
+
+          {% if report.resolution_description %}
+            <div class="p-3 rounded-3 bg-light border mb-3 small">
+              <strong>Administrator Resolution Note:</strong> {{ report.resolution_description }}
+            </div>
+          {% endif %}
+
+          {% if latest_attempt %}
+            <div class="p-3 rounded-3 bg-light border mb-3 small">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                <strong>AI Verification Assessment</strong>
+                {% if latest_attempt.ai_confidence is not none %}
+                  <span class="cl-caption cl-kpi-value">Confidence: {{ (latest_attempt.ai_confidence * 100)|round|int }}%</span>
+                {% endif %}
+              </div>
+              <div class="mb-1">{{ latest_attempt.ai_reason }}</div>
+              {% if latest_attempt.ai_visual_evidence %}
+                <div class="cl-caption"><strong>Visual Evidence:</strong> {{ latest_attempt.ai_visual_evidence }}</div>
+              {% endif %}
+              {% if latest_attempt.remaining_problems_list %}
+                <div class="text-danger mt-1">
+                  <strong>Remaining Problems:</strong> {{ latest_attempt.remaining_problems_list|join(', ') }}
+                </div>
+              {% endif %}
+            </div>
+          {% endif %}
+
+          {% if can_confirm_resolution %}
+            <div class="p-3 rounded-3 border border-2" style="border-color:var(--cl-primary) !important;">
+              <h6 class="cl-heading-md mb-1">Confirm Issue Resolution</h6>
+              <p class="small text-muted mb-3">
+                Compare the before and after photos above for <strong>{{ report.location_text }}</strong>. Has this issue been genuinely resolved?
+              </p>
+              <div class="d-flex flex-wrap gap-2 mb-2">
+                <form method="post" action="{{ url_for('citizen.confirm_resolution', complaint_id=report.complaint_id) }}" class="flex-grow-1">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <input type="hidden" name="decision" value="confirm" />
+                  <button type="submit" class="btn btn-cl-primary w-100">
+                    <i data-lucide="check-circle-2" style="width:17px;height:17px;"></i>Yes, Issue Resolved
+                  </button>
+                </form>
+                <button type="button" class="btn btn-outline-danger flex-grow-1" id="btnShowReopenForm">
+                  <i data-lucide="rotate-ccw" style="width:17px;height:17px;"></i>No, Issue Still Exists
+                </button>
+              </div>
+
+              <form id="citizenReopenForm" method="post" action="{{ url_for('citizen.confirm_resolution', complaint_id=report.complaint_id) }}" enctype="multipart/form-data" class="mt-3 pt-3 border-top" style="display:none;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <input type="hidden" name="decision" value="reopen" />
+                <div class="mb-2">
+                  <label class="form-label small fw-semibold">Why is the issue not resolved? *</label>
+                  <textarea name="feedback" rows="3" class="form-control" required minlength="5" placeholder="Describe what problem remains on site..."></textarea>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label small fw-semibold">Optional Current Photo (JPG / PNG)</label>
+                  <input type="file" name="image" accept=".jpg,.jpeg,.png" class="form-control form-control-sm" />
+                </div>
+                <button type="submit" class="btn btn-danger w-100">Submit Feedback &amp; Reopen Complaint</button>
+              </form>
+            </div>
+          {% elif report.citizen_confirmation_status in ['confirmed', 'reopened'] %}
+            <div class="p-3 rounded-3 bg-light border small">
+              <strong>Citizen Confirmation:</strong>
+              {% if report.citizen_confirmation_status == 'confirmed' %}
+                <span class="text-success fw-semibold">Confirmed Resolved</span>
+              {% else %}
+                <span class="text-danger fw-semibold">Reopened by Citizen</span>
+              {% endif %}
+              {% if report.citizen_feedback %}
+                — {{ report.citizen_feedback }}
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+      {% endif %}
+
       <div class="cl-card p-4">
         <h5 class="cl-heading-md mb-3">Status Timeline</h5>
-        {% set step_order = ['Pending', 'Under Review', 'In Progress', 'Resolved'] %}
-        {% set step_labels = {'Pending': 'Reported', 'Under Review': 'Under review', 'In Progress': 'In progress', 'Resolved': 'Resolved'} %}
-        {% set current_idx = step_order.index(report.status) if report.status in step_order else -1 %}
+        {% set step_order = ['Pending', 'Under Review', 'In Progress', 'Awaiting Citizen Confirmation', 'Resolved'] %}
+        {% set step_labels = {'Pending': 'Reported', 'Under Review': 'Under review', 'In Progress': 'In progress', 'Awaiting Citizen Confirmation': 'TrustCheck / Confirm', 'Resolved': 'Resolved'} %}
+        {% set mapped_status = 'In Progress' if report.status in ['Pending Verification', 'Verification Failed', 'Manual Review Required', 'Reopened'] else report.status %}
+        {% set current_idx = step_order.index(mapped_status) if mapped_status in step_order else -1 %}
 
         <div class="cl-timeline mb-4">
           {% for st in step_order %}
@@ -160,6 +264,13 @@ document.addEventListener("DOMContentLoaded", function () {
   const detailMap = L.map("detailMap").setView([lat, lng], 15);
   CivicMap.attachThemeTiles(detailMap);
   L.marker([lat, lng]).addTo(detailMap).bindPopup("{{ report.title|e }}").openPopup();
+
+  const reopenToggleBtn = document.getElementById("btnShowReopenForm");
+  const reopenForm = document.getElementById("citizenReopenForm");
+  reopenToggleBtn?.addEventListener("click", function () {
+    if (!reopenForm) return;
+    reopenForm.style.display = reopenForm.style.display === "none" ? "block" : "none";
+  });
 
   const supportForm = document.getElementById("supportForm");
   const btnSupport = document.getElementById("btnSupportIssue");

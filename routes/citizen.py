@@ -20,7 +20,17 @@ from flask import (
 from flask_login import current_user, login_required
 from sqlalchemy.exc import IntegrityError
 
-from models import DuplicateFlag, Report, ReportHistory, Support, db
+from models import (
+    DuplicateFlag,
+    Notification,
+    Report,
+    ReportHistory,
+    Support,
+    User,
+    VerificationAttempt,
+    db,
+)
+from models.user import utc_now
 from routes.utils import cleanup_orphaned_uploads, validate_and_save_image
 from services.analytics import compute_platform_analytics
 from services.duplicate_detector import find_potential_duplicates
@@ -111,9 +121,30 @@ def dashboard():
 
     total_submitted = len(my_reports)
     in_progress_count = sum(
-        1 for r in my_reports if r.status in {"Pending", "Under Review", "In Progress"}
+        1
+        for r in my_reports
+        if r.status
+        in {
+            "Pending",
+            "Under Review",
+            "In Progress",
+            "Pending Verification",
+            "Awaiting Citizen Confirmation",
+            "Verification Failed",
+            "Manual Review Required",
+            "Reopened",
+        }
     )
     resolved_count = sum(1 for r in my_reports if r.status == "Resolved")
+    awaiting_confirmation_reports = [
+        r for r in my_reports if r.status == "Awaiting Citizen Confirmation"
+    ]
+    notifications = (
+        Notification.query.filter_by(user_id=current_user.id)
+        .order_by(Notification.created_at.desc())
+        .limit(6)
+        .all()
+    )
 
     # Recent status updates / admin feedback on the citizen's reports
     my_report_ids = [r.id for r in my_reports]
@@ -133,6 +164,8 @@ def dashboard():
         in_progress_count=in_progress_count,
         resolved_count=resolved_count,
         recent_updates=recent_updates,
+        awaiting_confirmation_reports=awaiting_confirmation_reports,
+        notifications=notifications,
     )
 
 
@@ -157,6 +190,21 @@ def report_issue():
 
     if request.method == "GET":
         referenced = {row[0] for row in db.session.query(Report.image_filename).all()}
+        referenced.update(
+            row[0]
+            for row in db.session.query(Report.resolution_image_filename).all()
+            if row[0]
+        )
+        referenced.update(
+            row[0]
+            for row in db.session.query(VerificationAttempt.resolution_image_filename).all()
+            if row[0]
+        )
+        referenced.update(
+            row[0]
+            for row in db.session.query(VerificationAttempt.citizen_reopen_image_filename).all()
+            if row[0]
+        )
         if session.get("staged_upload"):
             referenced.add(session["staged_upload"])
         cleanup_orphaned_uploads(current_app.config["UPLOAD_FOLDER"], referenced)
@@ -370,6 +418,15 @@ def issue_details(complaint_id: str):
             abort(404)
 
     history = report.history.order_by(ReportHistory.changed_at.desc()).all()
+    verification_attempts = report.verification_attempts.order_by(
+        VerificationAttempt.attempt_number.desc()
+    ).all()
+    latest_attempt = verification_attempts[0] if verification_attempts else None
+    can_confirm_resolution = bool(
+        current_user.is_authenticated
+        and (current_user.id == report.user_id or current_user.is_admin)
+        and report.status == "Awaiting Citizen Confirmation"
+    )
     user_supported = (
         report.is_supported_by(current_user.id)
         if current_user.is_authenticated
@@ -379,8 +436,115 @@ def issue_details(complaint_id: str):
         "issue_details.html",
         report=report,
         history=history,
+        verification_attempts=verification_attempts,
+        latest_attempt=latest_attempt,
+        can_confirm_resolution=can_confirm_resolution,
         user_supported=user_supported,
     )
+
+
+@citizen_bp.route("/issues/<complaint_id>/confirm-resolution", methods=["POST"])
+@login_required
+def confirm_resolution(complaint_id: str):
+    """Allow original citizen reporter (or authorized reviewer) to confirm or reopen a verified resolution."""
+    report = Report.query.filter_by(complaint_id=complaint_id).first_or_404()
+
+    if current_user.id != report.user_id and not current_user.is_admin:
+        abort(403)
+
+    if report.status != "Awaiting Citizen Confirmation":
+        flash("This complaint is not currently awaiting citizen confirmation.", "warning")
+        return redirect(url_for("citizen.issue_details", complaint_id=complaint_id))
+
+    decision = (request.form.get("decision") or "").strip().lower()
+    feedback = (request.form.get("feedback") or "").strip()
+    latest_attempt = report.latest_verification
+    now = utc_now()
+    old_status = report.status
+
+    if decision == "confirm":
+        report.status = "Resolved"
+        report.resolved_at = now
+        report.citizen_confirmation_status = "confirmed"
+        report.citizen_confirmed_at = now
+        report.citizen_feedback = feedback or "Confirmed resolved by citizen."
+        if latest_attempt is not None:
+            latest_attempt.citizen_decision = "confirmed"
+            latest_attempt.citizen_feedback = report.citizen_feedback
+            latest_attempt.citizen_responded_at = now
+
+        db.session.add(
+            ReportHistory(
+                report_id=report.id,
+                admin_id=current_user.id if current_user.is_admin else None,
+                old_status=old_status,
+                new_status="Resolved",
+                notes=f"Resolution confirmed by {current_user.name}: {report.citizen_feedback}",
+            )
+        )
+        Notification.query.filter_by(
+            user_id=report.user_id, report_id=report.id, is_read=False
+        ).update({"is_read": True})
+        db.session.commit()
+        flash("Thank you! This civic issue is now officially marked as Resolved.", "success")
+        return redirect(url_for("citizen.issue_details", complaint_id=complaint_id))
+
+    if decision == "reopen":
+        if len(feedback) < 5:
+            flash("Please provide a short reason explaining why the issue still exists (at least 5 characters).", "danger")
+            return redirect(url_for("citizen.issue_details", complaint_id=complaint_id))
+
+        reopen_img_filename = None
+        uploaded_file = request.files.get("image")
+        if uploaded_file and uploaded_file.filename:
+            reopen_img_filename, img_err = validate_and_save_image(
+                uploaded_file, current_app.config["UPLOAD_FOLDER"]
+            )
+            if img_err:
+                flash(img_err, "danger")
+                return redirect(url_for("citizen.issue_details", complaint_id=complaint_id))
+
+        report.status = "Reopened"
+        report.resolved_at = None
+        report.citizen_confirmation_status = "reopened"
+        report.citizen_feedback = feedback
+        report.citizen_confirmed_at = now
+        if latest_attempt is not None:
+            latest_attempt.citizen_decision = "reopened"
+            latest_attempt.citizen_feedback = feedback
+            latest_attempt.citizen_reopen_image_filename = reopen_img_filename
+            latest_attempt.citizen_responded_at = now
+
+        db.session.add(
+            ReportHistory(
+                report_id=report.id,
+                admin_id=current_user.id if current_user.is_admin else None,
+                old_status=old_status,
+                new_status="Reopened",
+                notes=f"Reopened by {current_user.name}: {feedback}",
+            )
+        )
+        Notification.query.filter_by(
+            user_id=report.user_id, report_id=report.id, is_read=False
+        ).update({"is_read": True})
+
+        for admin_user in User.query.filter_by(role="admin").all():
+            db.session.add(
+                Notification(
+                    user_id=admin_user.id,
+                    report_id=report.id,
+                    title=f"Complaint Reopened: {report.complaint_id}",
+                    message=f"{current_user.name} rejected the resolution: {feedback}",
+                    link_url=url_for("admin.trustcheck_detail", complaint_id=report.complaint_id),
+                )
+            )
+
+        db.session.commit()
+        flash("Complaint reopened. Administrators have been notified to re-inspect and fix the issue.", "warning")
+        return redirect(url_for("citizen.issue_details", complaint_id=complaint_id))
+
+    flash("Invalid confirmation choice.", "danger")
+    return redirect(url_for("citizen.issue_details", complaint_id=complaint_id))
 
 
 @citizen_bp.route("/issues/<complaint_id>/support", methods=["POST"])
@@ -471,6 +635,17 @@ def serve_upload(filename: str):
         return send_from_directory(current_app.config["UPLOAD_FOLDER"], clean_name)
 
     report = Report.query.filter_by(image_filename=clean_name).first()
+    if report is None:
+        report = Report.query.filter_by(resolution_image_filename=clean_name).first()
+    if report is None:
+        attempt = VerificationAttempt.query.filter(
+            db.or_(
+                VerificationAttempt.resolution_image_filename == clean_name,
+                VerificationAttempt.citizen_reopen_image_filename == clean_name,
+            )
+        ).first()
+        if attempt is not None:
+            report = attempt.report
     if report is None:
         abort(404)
 

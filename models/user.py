@@ -26,6 +26,7 @@ class User(UserMixin, db.Model):
 
     reports = db.relationship(
         "Report",
+        foreign_keys="Report.user_id",
         back_populates="author",
         lazy="dynamic",
         cascade="all, delete-orphan",
